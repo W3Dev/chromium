@@ -2,6 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include "chrome/browser/cloud_chrome/spaces/space_browser_service.h"  // nogncheck
 #include "chrome/browser/download/chrome_download_manager_delegate.h"
 
 #include <algorithm>
@@ -2560,6 +2561,18 @@ void ChromeDownloadManagerDelegate::CheckDownloadAllowed(
     OnCheckDownloadAllowedFailed(std::move(check_download_allowed_cb));
     return;
   }
+
+#if !BUILDFLAG(IS_ANDROID)
+  // Nothing is saved while an agent holds the tab's Space, which the person may
+  // never have seen. They can download here once they have control.
+  if (cloud_chrome::spaces::SpaceBrowserService::IsAgentHeldContents(
+          web_contents)) {
+    cloud_chrome::spaces::SpaceBrowserService::ReportAgentRefusal(web_contents,
+                                                                  "download");
+    OnCheckDownloadAllowedFailed(std::move(check_download_allowed_cb));
+    return;
+  }
+#endif
 
   // Check whether download is restricted for saved tab groups.
   if (tab_groups::RestrictDownloadOnSyncedTabs() &&

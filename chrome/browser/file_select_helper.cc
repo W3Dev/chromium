@@ -2,6 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include "chrome/browser/cloud_chrome/spaces/space_browser_service.h"  // nogncheck
 #include "chrome/browser/file_select_helper.h"
 
 #include <stddef.h>
@@ -662,6 +663,19 @@ void FileSelectHelper::RunFileChooser(
   if (actor::MaybeInterceptFileChooser(*render_frame_host, listener, params)) {
     return;
   }
+
+#if !BUILDFLAG(IS_ANDROID)
+  // An agent gets no file chooser, which would open on the person's screen.
+  content::WebContents* agent_contents =
+      content::WebContents::FromRenderFrameHost(render_frame_host);
+  if (cloud_chrome::spaces::SpaceBrowserService::IsAgentHeldContents(
+          agent_contents)) {
+    cloud_chrome::spaces::SpaceBrowserService::ReportAgentRefusal(
+        agent_contents, "file_needed");
+    listener->FileSelectionCanceled();
+    return;
+  }
+#endif
 
   Profile* profile = Profile::FromBrowserContext(
       render_frame_host->GetProcess()->GetBrowserContext());

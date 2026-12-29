@@ -312,6 +312,7 @@ if (is_win || is_chromeos) {
 if (!is_chromeos) {
   source_set("profile") {
     sources = [
+      "cloud_account_profiles_handler.h",
       "managed_user_profile_notice_handler.h",
       "managed_user_profile_notice_ui.h",
       "profile_customization_handler.h",
@@ -321,6 +322,7 @@ if (!is_chromeos) {
     ]
 
     public_deps = [
+      "//chrome/browser/cloud_chrome:tab_sync",
       ":signin_utils",
       "//base",
       "//build:buildflag_header_h",
@@ -344,6 +346,7 @@ if (!is_chromeos) {
   source_set("profile_impl") {
     public = []
     sources = [
+      "cloud_account_profiles_handler.cc",
       "managed_user_profile_notice_handler.cc",
       "managed_user_profile_notice_ui.cc",
       "profile_customization_handler.cc",

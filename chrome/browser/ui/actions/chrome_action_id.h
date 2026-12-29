@@ -178,6 +178,7 @@
   E(kActionUpgradeDialog, IDC_UPGRADE_DIALOG) \
   E(kActionScheduledRestartDialog, IDC_SCHEDULED_RESTART_DIALOG) \
   E(kActionGlobalError) \
+  E(kActionCloudChromiumUpdate, IDC_CLOUDCHROMIUM_UPDATE) \
   E(kActionSetBrowserAsDefault, IDC_SET_BROWSER_AS_DEFAULT) \
   E(kActionProfilingEnabled, IDC_PROFILING_ENABLED) \
   E(kActionExtensionErrors, IDC_EXTENSION_ERRORS) \
@@ -402,6 +403,7 @@
   E(kActionGmailOtpOptIn) \
   E(kActionTtcToolbar) \
   E(kActionOnDeviceAi) \
+  E(kActionCloudTab) \
 
 #define SUBMENU_ACTION_IDS                                                     \
   E(kActionAppMenuRoot)                                                        \

@@ -3146,6 +3146,12 @@ class CONTENT_EXPORT ContentBrowserClient {
   virtual std::optional<network::ParsedPermissionsPolicy>
   GetContainerPolicyOverrideForCommit(NavigationHandle& navigation_handle);
 
+  // Whether a popup of a form control (a list, a date picker) is not to open.
+  virtual bool ShouldRefusePopupWidget(content::RenderFrameHost* rfh);
+
+  // Whether the frame is not to write to the clipboard.
+  virtual bool ShouldRefuseClipboardWrite(content::RenderFrameHost* rfh);
+
   // Checks if the BeforeUnload Dialog event should be skipped.
   virtual bool ShouldSkipBeforeUnloadDialog(content::RenderFrameHost* rfh);
 

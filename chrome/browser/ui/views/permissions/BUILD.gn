@@ -117,6 +117,7 @@ if (toolkit_views) {
 
     deps = [
       ":permissions",
+      "//chrome/browser/cloud_chrome:spaces",
       "//base:i18n",
       "//cc/paint",
       "//chrome/app/resources:platform_locale_settings",

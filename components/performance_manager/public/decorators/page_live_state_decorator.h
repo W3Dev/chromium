@@ -99,6 +99,10 @@ class PageLiveStateDecorator
   static void SetIsAutoDiscardable(content::WebContents* contents,
                                    bool is_auto_discardable);
 
+  // Independent of the extension-owned autoDiscardable bit.
+  static void SetHasAgentTask(content::WebContents* contents, bool active);
+  static bool HasAgentTask(content::WebContents* contents);
+
   static void SetIsActiveTab(content::WebContents* contents,
                              bool is_active_tab);
 
@@ -226,6 +230,7 @@ class PageLiveStateDecorator::Data {
   virtual bool IsCapturingWindow() const = 0;
   virtual bool IsCapturingDisplay() const = 0;
   virtual bool IsDiscarded() const = 0;
+  virtual bool HasAgentTask() const = 0;
   virtual bool IsAutoDiscardable() const = 0;
   virtual bool IsActiveTab() const = 0;
   virtual bool IsPinnedTab() const = 0;
@@ -285,6 +290,7 @@ class PageLiveStateObserver : public base::CheckedObserver {
   virtual void OnIsCapturingWindowChanged(const PageNode* page_node) {}
   virtual void OnIsCapturingDisplayChanged(const PageNode* page_node) {}
   virtual void OnIsDiscardedChanged(const PageNode* page_node) {}
+  virtual void OnHasAgentTaskChanged(const PageNode* page_node) {}
   virtual void OnIsAutoDiscardableChanged(const PageNode* page_node) {}
   virtual void OnIsActiveTabChanged(const PageNode* page_node) {}
   virtual void OnIsPinnedTabChanged(const PageNode* page_node) {}

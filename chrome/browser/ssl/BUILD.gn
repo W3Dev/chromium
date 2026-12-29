@@ -115,6 +115,7 @@ source_set("impl") {
   public_deps = [ ":ssl" ]
 
   deps = [
+    "//chrome/browser/ui/webui/cloud_tab:mojo_bindings",
     "//chrome/browser:browser_process",
     "//chrome/browser:browser_process_platform_part",
     "//chrome/browser/content_settings:content_settings_factory",

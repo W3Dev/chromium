@@ -13,6 +13,8 @@
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_navigation_throttle.h"
 #include "chrome/browser/contextual_tasks/guest_opener_user_data.h"
+#include "chrome/browser/cloud_chrome/cloud_tabs/cloud_tab_navigation_throttle.h"
+#include "chrome/browser/cloud_chrome/local_agent/agent_page.h"  // nogncheck
 #include "chrome/browser/custom_handlers/chrome_protocol_handler_navigation_throttle.h"
 #include "chrome/browser/custom_handlers/protocol_handler_registry_factory.h"
 #include "chrome/browser/data_sharing/data_sharing_navigation_throttle.h"
@@ -296,6 +298,15 @@ void CreateAndAddChromeThrottlesForNavigation(
           ->IsTopChromeWebUIProfile()) {
     return;
   }
+
+#if !BUILDFLAG(IS_ANDROID)
+  // CloudChromium: addresses given to a cloud tab open in the cloud. First, so
+  // that nothing else acts on a navigation that will not happen here.
+  cloud_chrome::cloud_tabs::CloudTabNavigationThrottle::CreateAndAdd(registry);
+#endif
+#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC)
+  cloud_chrome::local_agent::AddAgentNavigationThrottle(registry);
+#endif
 
   if (handle.IsInMainFrame()) {
     // MetricsNavigationThrottle requires that it runs before

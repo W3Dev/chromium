@@ -125,6 +125,25 @@ TEST(SyncServiceUtilsTest, UploadToGoogleDisabledIfLocalSyncEnabled) {
             GetUploadToGoogleState(&service, syncer::BOOKMARKS));
 }
 
+// CloudChromium: a type that syncs to the CloudChromium server (a custom
+// account) is not consent to send the same data to Google, though the sync
+// types and transport are all active.
+TEST(SyncServiceUtilsTest, UploadToGoogleDisabledForACustomServer) {
+  TestSyncService service;
+  service.GetUserSettings()->SetSelectedTypes(
+      /*sync_everything=*/true,
+      /*types=*/UserSelectableTypeSet::All());
+  service.SetNonEmptyLastCycleSnapshot();
+  ASSERT_EQ(UploadState::ACTIVE,
+            GetUploadToGoogleState(&service, syncer::SESSIONS));
+
+  service.SetUploadsToGoogle(false);
+  for (DataType type : {syncer::SESSIONS, syncer::HISTORY, syncer::BOOKMARKS,
+                        syncer::HISTORY_DELETE_DIRECTIVES}) {
+    EXPECT_EQ(UploadState::NOT_ACTIVE, GetUploadToGoogleState(&service, type));
+  }
+}
+
 TEST(SyncServiceUtilsTest, UploadToGoogleDisabledOnPersistentAuthError) {
   TestSyncService service;
   service.GetUserSettings()->SetSelectedTypes(

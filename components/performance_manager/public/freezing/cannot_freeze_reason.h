@@ -39,7 +39,8 @@ enum class CannotFreezeReason {
   kOptedOut,
   kMostRecentlyUsed,
   kWebUI,
-  kMax = kWebUI,  // Upper bound for EnumSet.
+  kAgentTask,
+  kMax = kAgentTask,  // Upper bound for EnumSet.
 };
 
 using CannotFreezeReasonSet = base::EnumSet<CannotFreezeReason,

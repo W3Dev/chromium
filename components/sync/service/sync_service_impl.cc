@@ -92,6 +92,30 @@ namespace syncer {
 
 namespace {
 
+// CloudChromium: data types that only exist in Google's services, and so are
+// never offered with a CloudChromium account.
+bool IsGoogleOnlyDataType(DataType type) {
+  switch (type) {
+    case AUTOFILL_WALLET_DATA:
+    case AUTOFILL_WALLET_METADATA:
+    case AUTOFILL_WALLET_USAGE:
+    case AUTOFILL_WALLET_CREDENTIAL:
+    case AUTOFILL_VALUABLE:
+    case AUTOFILL_VALUABLE_METADATA:
+    // CONTACT_INFO is not here: it carries autofill addresses (the AUTOFILL
+    // controllers have no account-store delegate in transport mode), and is an
+    // ordinary client-tagged type that the CloudChromium server stores.
+    case SHARED_TAB_GROUP_DATA:
+    case SHARED_TAB_GROUP_ACCOUNT_DATA:
+    case SHARED_COMMENT:
+    case COLLABORATION_GROUP:
+    case SEND_TAB_TO_SELF:
+      return true;
+    default:
+      return false;
+  }
+}
+
 #if BUILDFLAG(IS_ANDROID)
 constexpr int kMinGmsVersionCodeWithCustomPassphraseApi = 235204000;
 
@@ -202,9 +226,13 @@ base::TimeDelta GetDeferredInitDelay() {
 void MaybeClearAccountKeyedPreferences(
     signin::IdentityManager* identity_manager,
     const signin::AccountsInCookieJarInfo& accounts_in_cookie_jar_info,
-    SyncUserSettingsImpl& user_settings) {
+    SyncUserSettingsImpl& user_settings,
+    bool has_custom_account_source) {
 #if !BUILDFLAG(IS_IOS) && !BUILDFLAG(IS_ANDROID)
-  if (accounts_in_cookie_jar_info.AreAccountsFresh()) {
+  // CloudChromium: the account lives with the custom account source and is in
+  // no cookie jar, so its settings would be cleared as a removed account.
+  if (!has_custom_account_source &&
+      accounts_in_cookie_jar_info.AreAccountsFresh()) {
     // Clear settings for accounts no longer in the cookie jar. On Android
     // and iOS this is done when the account is removed from the OS instead.
     std::vector<GaiaId> gaia_ids =
@@ -233,7 +261,8 @@ SyncServiceImpl::SyncServiceImpl(InitParams init_params)
       auth_manager_(std::make_unique<SyncAuthManager>(
           identity_manager_,
           /*delegate=*/this,
-          init_params.account_managed_status_finder_timeout)),
+          init_params.account_managed_status_finder_timeout,
+          std::move(init_params.custom_account_source))),
       channel_(init_params.channel),
       debug_identifier_(std::move(init_params.debug_identifier)),
       sync_service_url_(
@@ -250,6 +279,12 @@ SyncServiceImpl::SyncServiceImpl(InitParams init_params)
   // If Sync is disabled via command line flag, then SyncServiceImpl
   // shouldn't be instantiated.
   DCHECK(IsSyncAllowedByFlag());
+
+  if (auth_manager_->custom_account_source()) {
+    // CloudChromium: types are chosen per account and are off by default.
+    sync_prefs_.SetCloudAccountDefaults(true);
+  }
+  RefreshSyncServiceUrl(/*create_id=*/false);
 
   sync_stopped_reporter_ = std::make_unique<SyncStoppedReporter>(
       sync_service_url_, MakeUserAgentForSync(channel_), url_loader_factory_);
@@ -308,6 +343,14 @@ SyncServiceImpl::~SyncServiceImpl() {
 void SyncServiceImpl::Initialize(DataTypeController::TypeVector controllers) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
 
+  if (auth_manager_->custom_account_source()) {
+    // CloudChromium: types that only exist in Google's services (Wallet,
+    // shared tab groups, send tab to self) are never offered.
+    std::erase_if(controllers, [](const std::unique_ptr<DataTypeController>& c) {
+      return IsGoogleOnlyDataType(c->type());
+    });
+  }
+
   data_type_manager_ = std::make_unique<DataTypeManagerImpl>(
       std::move(controllers), &crypto_, this);
 
@@ -323,14 +366,17 @@ void SyncServiceImpl::Initialize(DataTypeController::TypeVector controllers) {
     // Trigger a refresh when additional data types get enabled for
     // invalidations. This is needed to get the latest data after subscribing
     // for the updates.
-    sync_client_->GetSyncInvalidationsService()
-        ->SetCommittedAdditionalInterestedDataTypesCallback(base::BindRepeating(
-            &SyncServiceImpl::TriggerRefresh, weak_factory_.GetWeakPtr(),
-            TriggerRefreshSource::kSyncInvalidationsService));
+    if (UsesInvalidations()) {
+      sync_client_->GetSyncInvalidationsService()
+          ->SetCommittedAdditionalInterestedDataTypesCallback(
+              base::BindRepeating(&SyncServiceImpl::TriggerRefresh,
+                                  weak_factory_.GetWeakPtr(),
+                                  TriggerRefreshSource::kSyncInvalidationsService));
+    }
 
     // TODO(crbug.com/40257467): revisit this logic. IsSignedIn() doesn't feel
     // the right condition to check.
-    if (IsSignedIn()) {
+    if (IsSignedIn() && UsesInvalidations()) {
       // Start receiving invalidations as soon as possible since GCMDriver drops
       // incoming FCM messages otherwise. The messages will be collected by
       // SyncInvalidationsService until sync engine is initialized and ready to
@@ -432,6 +478,28 @@ void SyncServiceImpl::Initialize(DataTypeController::TypeVector controllers) {
   device_statistics_scheduler_ = std::make_unique<DeviceStatisticsScheduler>(
       /*delegate=*/this, sync_client_->GetPrefService(),
       sync_client_->GetIdentityManager(), sync_service_url_);
+}
+
+void SyncServiceImpl::RefreshSyncServiceUrl(bool create_id) {
+  SyncCustomAccountSource* source = auth_manager_->custom_account_source();
+  if (!source) {
+    return;
+  }
+  const GURL url =
+      GetSyncServiceURL(*base::CommandLine::ForCurrentProcess(), channel_,
+                        source->GetProfileSyncId(create_id));
+  if (url.is_valid() && url != sync_service_url_) {
+    sync_service_url_ = url;
+    if (sync_stopped_reporter_) {
+      sync_stopped_reporter_ = std::make_unique<SyncStoppedReporter>(
+          sync_service_url_, MakeUserAgentForSync(channel_),
+          url_loader_factory_);
+    }
+  }
+}
+
+bool SyncServiceImpl::UsesInvalidations() const {
+  return !auth_manager_->custom_account_source();
 }
 
 void SyncServiceImpl::StartSyncingWithServer() {
@@ -617,6 +685,7 @@ void SyncServiceImpl::TryStartImpl(
   params.encryption_observer_proxy = crypto_.GetEncryptionObserverProxy();
 
   params.extensions_activity = sync_client_->GetExtensionsActivity();
+  RefreshSyncServiceUrl(/*create_id=*/true);
   params.authenticated_account_info = authenticated_account_info;
 
   params.sync_manager_factory =
@@ -644,7 +713,9 @@ void SyncServiceImpl::TryStartImpl(
     // Ensures that invalidations are enabled, e.g. when the sync was just
     // enabled or after the engine was stopped with clearing data. Note that
     // invalidations are not supported for local sync.
-    sync_client_->GetSyncInvalidationsService()->StartListening();
+    if (UsesInvalidations()) {
+      sync_client_->GetSyncInvalidationsService()->StartListening();
+    }
   }
 
   engine_->Initialize(std::move(params));
@@ -725,12 +796,16 @@ std::unique_ptr<SyncEngine> SyncServiceImpl::ResetEngine(
       RemoveClientFromServer();
       break;
     case ShutdownReason::DISABLE_SYNC_AND_CLEAR_DATA: {
-      sync_client_->GetSyncInvalidationsService()->StopListeningPermanently();
+      if (UsesInvalidations()) {
+        sync_client_->GetSyncInvalidationsService()->StopListeningPermanently();
+      }
       RemoveClientFromServer();
       break;
     }
     case ShutdownReason::BROWSER_SHUTDOWN_AND_KEEP_DATA:
-      sync_client_->GetSyncInvalidationsService()->StopListening();
+      if (UsesInvalidations()) {
+        sync_client_->GetSyncInvalidationsService()->StopListening();
+      }
       break;
   }
 
@@ -1647,6 +1722,12 @@ SyncServiceImpl::GetSetupInProgressHandle() {
                           weak_factory_.GetWeakPtr()));
 }
 
+bool SyncServiceImpl::UploadsToGoogle() const {
+  // A custom account source means a CloudChromium account and server: nothing
+  // that syncs there is data Google receives.
+  return !auth_manager_->custom_account_source();
+}
+
 bool SyncServiceImpl::IsLocalSyncEnabled() const {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   return sync_prefs_.IsLocalSyncEnabled();
@@ -2023,7 +2104,8 @@ void SyncServiceImpl::OnInitialSyncFeatureSetupCompleted() {
 void SyncServiceImpl::OnAccountsCookieDeletedByUserAction() {
   // Pass an empty `signin::AccountsInCookieJarInfo` to simulate empty cookies.
   MaybeClearAccountKeyedPreferences(
-      identity_manager_, signin::AccountsInCookieJarInfo(), *user_settings_);
+      identity_manager_, signin::AccountsInCookieJarInfo(), *user_settings_,
+      !!auth_manager_->custom_account_source());
 }
 
 void SyncServiceImpl::OnAccountsInCookieUpdated(
@@ -2063,7 +2145,7 @@ void SyncServiceImpl::OnPrimaryAccountChanged(
       signin::PrimaryAccountChangeEvent::Type::kCleared) {
     MaybeClearAccountKeyedPreferences(
         identity_manager_, identity_manager_->GetAccountsInCookieJar(),
-        *user_settings_);
+        *user_settings_, !!auth_manager_->custom_account_source());
   }
 }
 
@@ -2101,7 +2183,8 @@ void SyncServiceImpl::OnAccountsInCookieUpdatedWithCallback(
     base::OnceClosure callback) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   MaybeClearAccountKeyedPreferences(
-      identity_manager_, accounts_in_cookie_jar_info, *user_settings_);
+      identity_manager_, accounts_in_cookie_jar_info, *user_settings_,
+      !!auth_manager_->custom_account_source());
 
   if (!engine_ || !engine_->IsInitialized()) {
     return;

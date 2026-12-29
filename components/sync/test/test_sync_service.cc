@@ -301,6 +301,10 @@ SyncService::UserActionableError TestSyncService::GetUserActionableError()
   return UserActionableError::kNone;
 }
 
+bool TestSyncService::UploadsToGoogle() const {
+  return uploads_to_google_;
+}
+
 bool TestSyncService::IsLocalSyncEnabled() const {
   return local_sync_enabled_;
 }

@@ -288,6 +288,26 @@ bool DevToolsAgentHost::IsDebuggerAttached(WebContents* web_contents) {
          WebContentsDevToolsAgentHost::IsDebuggerAttached(web_contents);
 }
 
+std::optional<std::string> DevToolsAgentHost::GetPrimaryDocumentIdentityFor(
+    WebContents* web_contents) {
+  if (!web_contents) {
+    return std::nullopt;
+  }
+  return WebContentsDevToolsAgentHost::GetOrCreateFor(web_contents)
+      ->GetPrimaryDocumentIdentity();
+}
+
+bool DevToolsAgentHost::CloseIfDocumentUnchangedFor(
+    WebContents* web_contents,
+    const std::string& expected_document_identity,
+    const std::string& expected_url) {
+  if (!web_contents) {
+    return false;
+  }
+  return WebContentsDevToolsAgentHost::GetOrCreateFor(web_contents)
+      ->CloseIfDocumentUnchanged(expected_document_identity, expected_url);
+}
+
 // static
 bool RenderFrameDevToolsAgentHost::IsDebuggerAttached(
     WebContents* web_contents) {

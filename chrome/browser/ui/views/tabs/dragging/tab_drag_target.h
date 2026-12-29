@@ -69,6 +69,11 @@ class TabDragTarget {
   // Indicates whether this delegate should handle a dropped tab.
   virtual bool CanDropTab() = 0;
 
+  // Whether attached tabs should be repositioned while this target is active.
+  // Some targets represent actions outside the tabstrip, where the source tab
+  // should stay in place until the drop is accepted.
+  virtual bool ShouldMoveAttachedTabs() const;
+
   // Handles a drop that occurred while this delegate is targeted.
   // This is only invoked if `CanDropTab` returned `true`.
   virtual void HandleTabDrop(DragController& controller) = 0;

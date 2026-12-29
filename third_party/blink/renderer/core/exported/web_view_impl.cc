@@ -4061,6 +4061,35 @@ void WebViewImpl::SetIsActive(bool active) {
   }
 }
 
+void WebViewImpl::SetAgentFocusEmulation(bool enabled) {
+  if (!GetPage()) {
+    return;
+  }
+  GetPage()->GetFocusController().SetFocusEmulationEnabled(enabled);
+  if (!does_composite()) {
+    return;
+  }
+  // Nothing draws the frames of a window that is never shown, and such a page
+  // is slowed down to one frame a second. The frame itself says that it may not
+  // be, so that one is made even when nothing on the page changed.
+  for (Frame* frame = GetPage()->MainFrame(); frame;
+       frame = frame->Tree().TraverseNext()) {
+    auto* local_frame = DynamicTo<LocalFrame>(frame);
+    if (!local_frame || !local_frame->IsLocalRoot()) {
+      continue;
+    }
+    WebFrameWidgetImpl* widget =
+        WebLocalFrameImpl::FromFrame(local_frame)->FrameWidgetImpl();
+    if (!widget || !widget->LayerTreeHost()) {
+      continue;
+    }
+    widget->SetMayThrottleIfUndrawnFrames(!enabled);
+    if (enabled) {
+      widget->LayerTreeHost()->SetNeedsCommitWithForcedRedraw();
+    }
+  }
+}
+
 bool WebViewImpl::IsActive() const {
   return GetPage() && GetPage()->GetFocusController().IsActive();
 }

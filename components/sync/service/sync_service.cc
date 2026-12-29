@@ -20,6 +20,10 @@ SyncSetupInProgressHandle::~SyncSetupInProgressHandle() {
   std::move(on_destroy_).Run();
 }
 
+bool SyncService::UploadsToGoogle() const {
+  return true;
+}
+
 bool SyncService::HasCompletedSyncCycle() const {
   // Stats on the last Sync cycle are only available in internal "for debugging"
   // information. Better to access that here than making clients do it.

@@ -17,6 +17,7 @@ if (!is_android) {
       "//chrome/browser:repost_form_warning_controller",
       "//chrome/browser/actor",
       "//chrome/browser/background",
+      "//chrome/browser/cloud_chrome:spaces",
       "//chrome/browser/content_settings",
       "//chrome/browser/content_settings:content_settings_factory",
       "//chrome/browser/custom_handlers",
@@ -45,6 +46,9 @@ if (!is_android) {
       "//components/printing/browser",
       "//content/public/browser",
       "//ui/base",
+      "//ui/views",
+      "//ui/views/controls/webview",
+      "//chrome/browser/ui/tabs:tabs_public",
     ]
     if (use_aura) {
       deps += [ "//chrome/browser/ui:overscroll_pref_manager" ]

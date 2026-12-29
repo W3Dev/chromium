@@ -552,6 +552,9 @@ source_set("vertical_tab_strip_region_view") {
     "//ui/views",
   ]
   deps = [
+    "//chrome/browser/cloud_chrome:cloud_tabs",
+    "//chrome/browser/cloud_chrome:machines",
+    "//chrome/browser/cloud_chrome/vector_icons",
     ":browser_view_header",
     ":custom_corners_background",
     ":frame",
@@ -759,6 +762,12 @@ source_set("browser_view") {
   sources = [ "browser_view.cc" ]
   public_deps = [ ":browser_view_header" ]
   deps = [
+    "//chrome/browser/cloud_chrome:agent_control",
+    "//chrome/browser/cloud_chrome:spaces",
+    "//chrome/browser/cloud_chrome:cloud_browsing",
+    "//chrome/browser/ui/views/cloud_chrome:cloud_chrome",
+    "//chrome/browser/ui:simple_message_box_headers",
+    "//chrome/browser/ui/views:message_box_dialog",
     ":app_menu_button",
     ":browser_frame_view",
     ":browser_native_widget",

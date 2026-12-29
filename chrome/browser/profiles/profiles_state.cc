@@ -159,8 +159,11 @@ void RegisterPrefs(PrefRegistrySimple* registry) {
   registry->RegisterBooleanPref(prefs::kBrowserGuestModeEnforced, false);
   registry->RegisterBooleanPref(prefs::kBrowserAddPersonEnabled, true);
   registry->RegisterBooleanPref(prefs::kForceBrowserSignin, false);
+  // CloudChromium: every Space has its own profile, so the picker would show
+  // on almost every launch. Start straight in the last-used profile instead;
+  // the picker's "Show on startup" checkbox can still turn it back on.
   registry->RegisterBooleanPref(prefs::kBrowserShowProfilePickerOnStartup,
-                                true);
+                                false);
   registry->RegisterIntegerPref(
       prefs::kBrowserProfilePickerAvailabilityOnStartup,
       static_cast<int>(ProfilePicker::AvailabilityOnStartup::kEnabled));

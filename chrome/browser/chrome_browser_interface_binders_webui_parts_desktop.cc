@@ -89,6 +89,12 @@
 #include "chrome/browser/ui/webui/side_panel/reading_list/reading_list.mojom.h"
 #include "chrome/browser/ui/webui/side_panel/reading_list/reading_list_ui.h"
 #include "chrome/browser/ui/webui/side_panel/tabs_from_other_devices/tabs_from_other_devices_side_panel_ui.h"
+#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC)
+#include "chrome/browser/ui/webui/cloud_chrome_command_bar/cloud_chrome_command_bar.mojom.h"
+#include "chrome/browser/ui/webui/cloud_chrome_command_bar/command_bar_ui.h"
+#include "chrome/browser/ui/webui/cloud_tab/cloud_tab.mojom.h"
+#include "chrome/browser/ui/webui/cloud_tab/cloud_tab_ui.h"
+#endif
 #include "chrome/browser/ui/webui/tab_search/tab_search.mojom.h"
 #include "chrome/browser/ui/webui/tab_search/tab_search_ui.h"
 #include "chrome/browser/ui/webui/user_education_internals/user_education_internals_ui.h"
@@ -576,6 +582,11 @@ void PopulateChromeWebUIFrameInterfaceBrokersTrustedPartsDesktop(
       .Add<tab_search::mojom::SearchHandler>()
       .Add<organizer_panel::mojom::TabGroupsOrganizerPageHandlerFactory>();
 
+#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC)
+  registry.ForWebUI<CloudChromeCommandBarUI>()
+      .Add<cloud_chrome::command_bar::mojom::PageHandlerFactory>();
+#endif
+
   if (base::FeatureList::IsEnabled(ntp_features::kNtpFooter)) {
     registry.ForWebUI<NewTabFooterUI>()
         .Add<customize_buttons::mojom::CustomizeButtonsHandlerFactory>()
@@ -625,6 +636,9 @@ void PopulateChromeWebUIFrameInterfaceBrokersTrustedPartsDesktop(
 
 void PopulateChromeWebUIFrameInterfaceBrokersUntrustedPartsDesktop(
     content::WebUIBrowserInterfaceBrokerRegistry& registry) {
+  registry.ForWebUI<CloudTabUI>()
+      .Add<cloud_tab::mojom::PageHandlerFactory>();
+
   if (lens::features::IsLensOverlayEnabled()) {
     registry.ForWebUI<lens::LensSidePanelUntrustedUI>()
         .Add<lens::mojom::LensSidePanelPageHandlerFactory>()

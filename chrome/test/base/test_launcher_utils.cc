@@ -46,6 +46,15 @@ void PrepareBrowserCommandLineForTests(base::CommandLine* command_line) {
   // Don't install default apps.
   command_line->AppendSwitch(switches::kDisableDefaultApps);
 
+  // Cloud Chromium: Spaces are on by default in the product, but upstream
+  // browser tests expect the stock window, so they run with Spaces off. Cloud
+  // Chromium tests opt back in with --enable-cloud-browsing (Spaces forced on)
+  // or --spaces-follow-pref-for-testing (the real preference, on by default).
+  if (!command_line->HasSwitch(switches::kEnableCloudBrowsing) &&
+      !command_line->HasSwitch(switches::kSpacesFollowPrefForTesting)) {
+    command_line->AppendSwitch(switches::kDisableSpaces);
+  }
+
 #if defined(USE_AURA)
   // Disable window animations under Ash as the animations effect the
   // coordinates returned and result in flake.

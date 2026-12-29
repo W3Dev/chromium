@@ -1413,6 +1413,14 @@ class SessionRestoreImpl : public BrowserCollectionObserver {
       }
     }
 
+    // Cloud Chromium Spaces layout: the Space id saved with this window keeps
+    // the restored Space its identity across the restart (SP-05).
+    if (const auto space_window_id = extra_data.find(kCloudChromeSpaceWindowIdKey);
+        space_window_id != extra_data.end() &&
+        !space_window_id->second.empty()) {
+      params.space_window_id = space_window_id->second;
+    }
+
     if (base::FeatureList::IsEnabled(features::kTabGroupsFocusing)) {
       auto it = extra_data.find(
           tabs::TabStripModelSelectionState::kFocusedTabGroupIdKey);

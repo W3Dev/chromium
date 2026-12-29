@@ -73,6 +73,7 @@
 #include "components/signin/public/base/consent_level.h"
 #include "components/signin/public/base/signin_buildflags.h"
 #include "components/signin/public/base/signin_metrics.h"
+#include "components/signin/public/base/signin_pref_names.h"
 #include "components/signin/public/identity_manager/identity_test_utils.h"
 #include "components/skills/features.h"
 #include "components/sync/base/features.h"
@@ -151,6 +152,19 @@ class AppMenuModelTest : public InProcessBrowserTest,
     InProcessBrowserTest::SetUpOnMainThread();
     safety_hub_test_util::CreateRevokedPermissionsService(
         browser()->GetProfile());
+  }
+
+  // Cloud Chromium: Google sign-in is off by default, which removes the
+  // sign-in and sync entries from the profile submenu. These tests cover them.
+  // The account consistency method is computed once when the profile's
+  // services are created and is CHECKed against `kSigninAllowed` afterwards,
+  // so the setting has to be on before the services exist and cannot be
+  // flipped inside a test.
+  void SetUpBrowserContextKeyedServices(
+      content::BrowserContext* context) override {
+    InProcessBrowserTest::SetUpBrowserContextKeyedServices(context);
+    Profile::FromBrowserContext(context)->GetPrefs()->SetBoolean(
+        prefs::kSigninAllowedOnNextStartup, true);
   }
 
   AppMenuModelTest(const AppMenuModelTest&) = delete;

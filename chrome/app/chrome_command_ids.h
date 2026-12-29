@@ -286,6 +286,8 @@
 #define IDC_CHROME_ENTERPRISE_RELEASE_NOTES 40305
 #define IDC_SHOW_TTC_MENU 40306
 #define IDC_OPEN_OTHER_DEVICE_TAB 40307
+// CloudChromium: open the release page of an available update.
+#define IDC_CLOUDCHROMIUM_UPDATE        40308
 
 // Spell-check
 #define IDC_SPELLCHECK_SUGGESTION_0     41000
@@ -551,6 +553,7 @@
 // Skills commands
 #define IDC_MANAGE_SKILLS                                     54021
 #define IDC_BROWSE_SKILLS                                     54022
+#define IDC_CREATE_LOCAL_SPACE                                54024
 
 // Omnibox Everywhere status tray icon menu
 #define IDC_OMNIBOX_EVERYWHERE_STATUS_ICON_MENU_TOGGLE                      54030

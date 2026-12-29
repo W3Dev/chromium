@@ -25,6 +25,10 @@ void RegisterProfilePrefs(user_prefs::PrefRegistrySyncable* registry) {
   registry->RegisterBooleanPref(prefs::kOrganizerPanelPinnedToTabstrip, true);
   registry->RegisterBooleanPref(prefs::kEverythingMenuPinnedToTabstrip, true);
   registry->RegisterBooleanPref(prefs::kTabScrollButtonsPinnedToTabstrip, true);
+  // Stock default. Cloud Chromium forces vertical tabs per window only while
+  // Spaces are on (chrome://settings/appearance, on by default; see
+  // VerticalTabStripStateController::ForceVerticalTabsForSpaceLayout), so a
+  // browser with Spaces off keeps the stock horizontal tab strip.
   registry->RegisterBooleanPref(prefs::kVerticalTabsEnabled, false);
   registry->RegisterBooleanPref(prefs::kVerticalTabsExpandOnHoverEnabled, true);
   registry->RegisterBooleanPref(prefs::kVerticalTabsEnabledFirstTime, false);

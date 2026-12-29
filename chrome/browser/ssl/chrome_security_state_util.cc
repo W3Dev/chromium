@@ -9,6 +9,9 @@
 
 #include "base/check.h"
 #include "base/notreached.h"
+#if !BUILDFLAG(IS_ANDROID)
+#include "chrome/browser/cloud_chrome/cloud_tabs/cloud_tab_helper.h"
+#endif
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/lookalikes/safety_tip_web_contents_observer.h"
 #include "chrome/browser/net/qwac_web_contents_observer.h"
@@ -217,6 +220,18 @@ std::unique_ptr<security_state::VisibleSecurityState> EnrichSecurityState(
 
 std::unique_ptr<security_state::VisibleSecurityState> GetVisibleSecurityState(
     content::WebContents* web_contents) {
+#if !BUILDFLAG(IS_ANDROID)
+  // CloudChromium: a cloud tab claims no security of its own. Its connection is
+  // the cloud browser's, so http is "Not secure" and the rest is neutral.
+  if (auto* cloud = cloud_chrome::cloud_tabs::CloudTabHelper::FromWebContents(
+          web_contents);
+      cloud && cloud->showing_cloud()) {
+    auto state = std::make_unique<security_state::VisibleSecurityState>();
+    state->url = web_contents->GetVisibleURL();
+    state->connection_info_initialized = true;
+    return state;
+  }
+#endif
   return EnrichSecurityState(
       web_contents, web_contents->GetController().GetVisibleEntry(),
       security_state::GetVisibleSecurityState(web_contents));

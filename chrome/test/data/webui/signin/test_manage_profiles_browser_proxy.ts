@@ -33,6 +33,8 @@ export class TestManageProfilesBrowserProxy extends TestBrowserProxy implements
       'cancelProfileSwitch',
       'updateProfileOrder',
       'onLearnMoreClicked',
+      'getCloudAccountProfiles',
+      'createCloudAccountProfile',
     ]);
 
     this.profileThemeInfo = {
@@ -124,6 +126,15 @@ export class TestManageProfilesBrowserProxy extends TestBrowserProxy implements
 
   setProfileName(profilePath: string, profileName: string) {
     this.methodCalled('setProfileName', [profilePath, profileName]);
+  }
+
+  getCloudAccountProfiles() {
+    this.methodCalled('getCloudAccountProfiles');
+    return Promise.resolve([]);
+  }
+
+  createCloudAccountProfile(profileSyncId: string) {
+    this.methodCalled('createCloudAccountProfile', profileSyncId);
   }
 
   recordSignInPromoImpression() {

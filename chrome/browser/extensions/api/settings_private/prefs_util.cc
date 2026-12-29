@@ -296,6 +296,19 @@ const PrefsUtil::TypedPrefMap& PrefsUtil::GetAllowlistedKeys() {
       settings_api::PrefType::kBoolean;
 #endif
   (*s_allowlist)[::prefs::kShowHomeButton] = settings_api::PrefType::kBoolean;
+  // Cloud Chromium: the Spaces toggle on chrome://settings/appearance and the
+  // Cloud browsing toggle on chrome://settings/labs.
+  (*s_allowlist)[::prefs::kCloudChromeSpacesEnabled] =
+      settings_api::PrefType::kBoolean;
+  (*s_allowlist)[::prefs::kCloudChromeBrowsingEnabled] =
+      settings_api::PrefType::kBoolean;
+  // Cloud Chromium: "Sync open tabs" on chrome://settings/cloudAccount.
+  (*s_allowlist)[::prefs::kCloudChromeLocalAgentEnabled] =
+      settings_api::PrefType::kBoolean;
+  (*s_allowlist)[::prefs::kCloudChromeTabSyncEnabled] =
+      settings_api::PrefType::kBoolean;
+  (*s_allowlist)[::prefs::kCloudChromeProfileSyncEnabled] =
+      settings_api::PrefType::kBoolean;
   (*s_allowlist)[contextual_search::kDriveConsentState] =
       settings_api::PrefType::kNumber;
   (*s_allowlist)[::prefs::kShowForwardButton] =

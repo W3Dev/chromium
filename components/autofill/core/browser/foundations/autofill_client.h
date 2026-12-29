@@ -760,6 +760,10 @@ class AutofillClient {
   // one exists).
   virtual bool IsTabInActorMode() const;
 
+  // Whether an agent holds the tab, so that what its forms send is not the
+  // person's data to remember.
+  virtual bool IsTabHeldByAgent() const;
+
   // Returns the `ActorAutofillManager` for the current tab (if one exists).
   virtual ActorAutofillManager* GetActorAutofillManager();
 

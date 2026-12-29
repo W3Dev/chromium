@@ -88,6 +88,14 @@ void SyncUserSettingsImpl::SetInitialSyncFeatureSetupComplete() {
 #endif  // !BUILDFLAG(IS_CHROMEOS)
 
 bool SyncUserSettingsImpl::IsSyncEverythingEnabled() const {
+  if (prefs_->HasCloudAccountDefaults()) {
+    // CloudChromium: "Sync everything" belongs to the account and is off until
+    // chosen.
+    return delegate_->GetSyncAccountStateForPrefs() ==
+               SyncPrefs::SyncAccountState::kSignedInWithoutSyncConsent &&
+           prefs_->HasKeepEverythingSyncedForAccount(
+               delegate_->GetSyncAccountInfoForPrefs().gaia);
+  }
   return prefs_->HasKeepEverythingSynced();
 }
 
@@ -148,6 +156,10 @@ void SyncUserSettingsImpl::SetSelectedTypes(bool sync_everything,
     case SyncPrefs::SyncAccountState::kNotSignedIn:
       NOTREACHED();
     case SyncPrefs::SyncAccountState::kSignedInWithoutSyncConsent:
+      if (prefs_->HasCloudAccountDefaults()) {
+        prefs_->SetKeepEverythingSyncedForAccount(
+            sync_everything, delegate_->GetSyncAccountInfoForPrefs().gaia);
+      }
       for (UserSelectableType type : registered_types) {
         SetSelectedType(type, types.Has(type) || sync_everything);
       }
@@ -168,6 +180,17 @@ void SyncUserSettingsImpl::SetSelectedType(UserSelectableType type,
     case SyncPrefs::SyncAccountState::kNotSignedIn:
       NOTREACHED();
     case SyncPrefs::SyncAccountState::kSignedInWithoutSyncConsent: {
+      if (prefs_->HasCloudAccountDefaults() && !is_type_on &&
+          IsSyncEverythingEnabled()) {
+        // CloudChromium: turning one type off ends "Sync everything"; the
+        // other types stay as they are, now chosen one by one.
+        const UserSelectableTypeSet selected = GetSelectedTypes();
+        const GaiaId& gaia = delegate_->GetSyncAccountInfoForPrefs().gaia;
+        prefs_->SetKeepEverythingSyncedForAccount(false, gaia);
+        for (UserSelectableType other : registered_types) {
+          prefs_->SetSelectedTypeForAccount(other, selected.Has(other), gaia);
+        }
+      }
       prefs_->SetSelectedTypeForAccount(
           type, is_type_on, delegate_->GetSyncAccountInfoForPrefs().gaia);
 #if BUILDFLAG(IS_CHROMEOS)

@@ -240,8 +240,10 @@ void AccountConsistencyModeManager::Shutdown() {
 // static
 void AccountConsistencyModeManager::RegisterProfilePrefs(
     user_prefs::PrefRegistrySyncable* registry) {
-  registry->RegisterBooleanPref(prefs::kSigninAllowedOnNextStartup, true);
-  registry->RegisterBooleanPref(prefs::kSigninAllowedOnNextStartupCache, true);
+  // Cloud Chromium: Google sign-in is not offered; the CloudChromium account
+  // takes its place (design 04-account-sync, section B step 4).
+  registry->RegisterBooleanPref(prefs::kSigninAllowedOnNextStartup, false);
+  registry->RegisterBooleanPref(prefs::kSigninAllowedOnNextStartupCache, false);
 }
 
 // static

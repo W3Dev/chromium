@@ -78,6 +78,11 @@ void DevToolsVideoConsumer::StopCapture() {
   capturer_.reset();
 }
 
+void DevToolsVideoConsumer::RequestRefreshFrame() {
+  if (capturer_)
+    capturer_->RequestRefreshFrame();
+}
+
 void DevToolsVideoConsumer::SetFrameSinkId(
     const viz::FrameSinkId& frame_sink_id) {
   frame_sink_id_ = frame_sink_id;

@@ -57,10 +57,19 @@ source_set("impl") {
   ]
 
   deps = [
+    "//chrome/browser/ui/webui/cloud_tab:mojo_bindings",
+    "//chrome/browser/cloud_chrome:tab_sync",
     ":prefs",
     ":util",
     "//chrome/browser:browser_process",
     "//chrome/browser:browser_process_impl",
+    "//chrome/browser/cloud_chrome:account",
+    "//chrome/browser/cloud_chrome:analytics",
+    "//chrome/browser/cloud_chrome:cloud_tabs",
+    "//chrome/browser/cloud_chrome:first_run_landing",
+    "//chrome/browser/cloud_chrome:machines",
+    "//chrome/browser/cloud_chrome:onboarding_actions",
+    "//chrome/browser/cloud_chrome:spaces",
     "//chrome/browser:chrome_content_browser_client",
     "//chrome/browser:defaults",
     "//chrome/browser:flags",

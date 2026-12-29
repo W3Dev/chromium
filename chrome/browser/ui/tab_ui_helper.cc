@@ -17,6 +17,8 @@
 #include "base/process/kill.h"
 #include "base/task/cancelable_task_tracker.h"
 #include "build/build_config.h"
+#include "chrome/browser/cloud_chrome/cloud_tabs/cloud_tab_helper.h"
+#include "chrome/browser/cloud_chrome/vector_icons/vector_icons.h"
 #include "chrome/browser/favicon/favicon_service_factory.h"
 #include "chrome/browser/favicon/favicon_utils.h"
 #include "chrome/browser/profiles/profile.h"
@@ -212,6 +214,14 @@ bool TabUIHelper::IsMonochromeFavicon() {
 }
 
 ui::ImageModel TabUIHelper::GetFavicon() {
+  // CloudChromium: the cloud mark stands for the site's icon.
+  if (auto* cloud = cloud_chrome::cloud_tabs::CloudTabHelper::FromWebContents(
+          web_contents());
+      cloud && cloud->showing_cloud()) {
+    return ui::ImageModel::FromVectorIcon(kCloudTabIcon,
+                                          ui::kColorIcon, gfx::kFaviconSize);
+  }
+
   if (pending_navigation_state_.has_value()) {
     return pending_navigation_state_->favicon.IsEmpty()
                ? GetDefaultFavicon()
@@ -443,6 +453,12 @@ void TabUIHelper::NotifyTabUIChanged(
 }
 
 tabs::TabNetworkState TabUIHelper::GetTabNetworkState() {
+  // CloudChromium: a spinner while the tab moves; the page stays usable.
+  if (auto* cloud = cloud_chrome::cloud_tabs::CloudTabHelper::FromWebContents(
+          web_contents());
+      cloud && cloud->moving()) {
+    return tabs::TabNetworkState::kWaiting;
+  }
   return tabs::TabNetworkStateForWebContents(tab().GetContents());
 }
 

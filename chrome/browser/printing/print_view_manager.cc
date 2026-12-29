@@ -4,6 +4,8 @@
 
 #include "chrome/browser/printing/print_view_manager.h"
 
+#include "chrome/browser/cloud_chrome/spaces/space_browser_service.h"  // nogncheck
+
 #include <map>
 #include <memory>
 #include <optional>
@@ -487,7 +489,10 @@ void PrintViewManager::SetupScriptedPrintPreview(
   // this DCHECK should always hold.
   CHECK(rfh.IsRenderFrameLive(), base::NotFatalUntil::M162);
 
-  if (!rfh.IsActive()) {
+  if (!rfh.IsActive() ||
+      // window.print() in a tab an agent holds would open over nothing.
+      cloud_chrome::spaces::SpaceBrowserService::IsAgentHeldContents(
+          content::WebContents::FromRenderFrameHost(&rfh))) {
     std::move(callback).Run();
     return;
   }

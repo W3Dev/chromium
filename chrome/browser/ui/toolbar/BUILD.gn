@@ -58,6 +58,7 @@ source_set("toolbar") {
     public_deps += [
       "//base",
       "//chrome/app:command_ids",
+      "//chrome/browser/cloud_chrome:update",
       "//chrome/browser/ui/global_error",
       "//chrome/browser/ui/safety_hub",
       "//chrome/browser/upgrade_detector",
@@ -134,6 +135,7 @@ source_set("impl") {
       "//chrome/browser:browser_process",
       "//chrome/browser:defaults",
       "//chrome/browser:global_features",
+      "//chrome/browser/cloud_chrome:spaces",
       "//chrome/browser/favicon",
       "//chrome/browser/feedback",
       "//chrome/browser/feedback:feedback_impl",

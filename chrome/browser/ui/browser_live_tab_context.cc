@@ -17,8 +17,11 @@
 #include "base/uuid.h"
 #include "base/values.h"
 #include "chrome/browser/apps/app_service/web_contents_app_id_utils.h"
+#include "chrome/browser/browser_process.h"
+#include "chrome/browser/cloud_chrome/spaces/space_browser_service.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_panel_controller.h"
 #include "chrome/browser/glic/glic_tab_restore_helper.h"
+#include "chrome/browser/global_features.h"
 #include "chrome/browser/performance_manager/public/background_tab_loading_policy.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/sessions/session_service_utils.h"
@@ -223,6 +226,19 @@ BrowserLiveTabContext::GetExtraDataForWindow() const {
         base::ToString(controller->IsCollapsed());
     data[tabs::VerticalTabStripStateController::kUncollapsedWidthKey] =
         base::NumberToString(controller->GetUncollapsedWidth());
+  }
+
+  // Cloud Chromium Spaces layout: remember this window's Space id so a
+  // restored window rebinds to the same Space (SP-05).
+  if (g_browser_process && g_browser_process->GetFeatures() &&
+      g_browser_process->GetFeatures()->space_browser_service()) {
+    std::optional<std::string> space_window_id =
+        g_browser_process->GetFeatures()
+            ->space_browser_service()
+            ->GetSpaceForWindow(&browser_.get());
+    if (space_window_id) {
+      data[kCloudChromeSpaceWindowIdKey] = std::move(*space_window_id);
+    }
   }
 
   if (base::FeatureList::IsEnabled(features::kTabGroupsFocusing)) {
@@ -572,6 +588,13 @@ sessions::LiveTabContext* BrowserLiveTabContext::Create(
             &uncollapsed_width)) {
       create_params->vertical_tab_strip_uncollapsed_width = uncollapsed_width;
     }
+  }
+
+  // Cloud Chromium Spaces layout: the Space id saved with this window keeps
+  // the restored Space its identity across the restart (SP-05).
+  if (const auto space_window_id = extra_data.find(kCloudChromeSpaceWindowIdKey);
+      space_window_id != extra_data.end() && !space_window_id->second.empty()) {
+    create_params->space_window_id = space_window_id->second;
   }
 
   if (base::FeatureList::IsEnabled(features::kTabGroupsFocusing)) {

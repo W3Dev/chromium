@@ -204,8 +204,20 @@ void WaylandFrameManager::MaybeProcessPendingFrame() {
 
   // Window is still neither configured nor has pending configure bounds, need
   // to wait. Probably happens only in early stages of window initialization.
-  if (!window_->received_configure_event())
+  if (!window_->received_configure_event()) {
+    // A window that was never shown gets no configure event. Its frame is
+    // answered as not presented: otherwise the GPU waits for it for good, and
+    // the pages in it stop drawing. A window that was shown and hidden keeps
+    // its frames as before.
+    if (window_->type() == PlatformWindowType::kWindow &&
+        (!window_->was_ever_configured() ||
+         window_->answers_frames_while_hidden()) &&
+        !window_->IsVisible()) {
+      DiscardFrame(std::move(pending_frames_.front()));
+      pending_frames_.pop_front();
+    }
     return;
+  }
 
   // Ensure wl_buffer existence. This is called for the first time in the
   // following cases:

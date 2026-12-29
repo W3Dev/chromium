@@ -119,6 +119,10 @@
 using content::OpenURLParams;
 using content::WebContents;
 
+bool TabDragTarget::ShouldMoveAttachedTabs() const {
+  return true;
+}
+
 // If non-null there is a drag underway.
 static TabDragController* g_tab_drag_controller = nullptr;
 
@@ -842,7 +846,21 @@ TabDragController::Liveness TabDragController::Drag(
         model->GetFocusedGroup().has_value() &&
         drag_data_.group_header_id() == model->GetFocusedGroup();
 
-    if (is_dragging_all_tabs || is_dragging_focused_group_header) {
+    // A sole-tab Space window normally takes Chromium's window move loop,
+    // which moves the sidebar away from the pointer before it can receive a
+    // drop. Keep that one tab attached to the drag session so a Space row in
+    // the same sidebar can act as an explicit reopen target. Other windows
+    // and multi-tab window drags retain Chromium's normal behavior.
+    BrowserView* source_browser_view =
+        GetBrowserViewForContext(source_context_);
+    const bool is_sole_tab_local_space_drag =
+        is_dragging_all_tabs && model->count() == 1 &&
+        source_browser_view &&
+        source_browser_view->ShouldDrawVerticalTabStrip() &&
+        source_browser_view->IsRegisteredLocalSpaceWindow();
+
+    if ((is_dragging_all_tabs && !is_sole_tab_local_space_drag) ||
+        is_dragging_focused_group_header) {
       if (ShouldDragWindowUsingSystemDnD()) {
         return StartSystemDnDSessionIfNecessary(attached_context_,
                                                 point_in_screen);
@@ -1162,7 +1180,9 @@ TabDragController::Liveness TabDragController::ContinueDragging(
   }
 
   if (current_state_ == DragState::kDraggingTabs &&
-      attached_context_->GetPositioningDelegate()) {
+      attached_context_->GetPositioningDelegate() &&
+      (!current_drag_target_ ||
+       current_drag_target_->ShouldMoveAttachedTabs())) {
     dragging_tabs_session_->MoveAttached(point_in_screen);
   }
   return Liveness::kAlive;
@@ -1483,6 +1503,77 @@ TabDragController::GetDragTargetForPoint(gfx::Point point_in_screen) {
                          *browser_view, point_in_screen)) {
         // The delegate will provide the context to attach to.
         return std::tuple(Liveness::kAlive, nullptr, candidate);
+      }
+    }
+  }
+
+  // Product Spaces use separate Profiles. They must never be treated as
+  // Chromium tab-strip destinations, but the product sidebar can offer an
+  // explicit, user-confirmed URL reopen target for a tab dragged between two
+  // registered local Spaces.
+  if (local_window) {
+    BrowserView* browser_view =
+        BrowserView::GetBrowserViewForNativeWindow(local_window);
+    BrowserView* source_browser_view =
+        BrowserView::GetBrowserViewForNativeWindow(
+            GetAttachedBrowserWidget()->GetNativeWindow());
+    const bool is_product_drop_window_pair =
+        browser_view && source_browser_view &&
+        !browser_view->GetWidget()->IsClosed() &&
+        browser_view->browser()->GetType() ==
+            BrowserWindowInterface::TYPE_NORMAL &&
+        source_browser_view->browser()->GetType() ==
+            BrowserWindowInterface::TYPE_NORMAL;
+#if defined(USE_AURA)
+    const bool has_modal_dialog = wm::GetModalTransient(local_window);
+#else
+    const bool has_modal_dialog = false;
+#endif
+    if (is_product_drop_window_pair && !has_modal_dialog) {
+      if (TabDragTarget* target =
+              browser_view->GetCrossSpaceTabDragTarget(point_in_screen)) {
+        return std::tuple(Liveness::kAlive, nullptr, target);
+      }
+    }
+  }
+
+  // The source window is excluded from GetLocalProcessWindow() during a tab
+  // drag. Check its Space sidebar separately so a tab dropped on another
+  // Space row in that same window reaches the explicit reopen flow.
+  BrowserView* source_browser_view = BrowserView::GetBrowserViewForNativeWindow(
+      GetAttachedBrowserWidget()->GetNativeWindow());
+  if (source_browser_view && !source_browser_view->GetWidget()->IsClosed() &&
+      source_browser_view->browser()->GetType() ==
+          BrowserWindowInterface::TYPE_NORMAL) {
+#if defined(USE_AURA)
+    const bool has_modal_dialog =
+        wm::GetModalTransient(GetAttachedBrowserWidget()->GetNativeWindow());
+#else
+    const bool has_modal_dialog = false;
+#endif
+    if (!has_modal_dialog) {
+      TabDragTarget* target =
+          source_browser_view->GetCrossSpaceTabDragTarget(point_in_screen);
+      if (target) {
+        return std::tuple(Liveness::kAlive, nullptr, target);
+      }
+    }
+
+    // Keep an eligible single-tab drag attached while it crosses the empty
+    // space between the tab chips and Space rows. Detaching at the first gap
+    // moves the source sidebar away before the pointer can reach a row.
+    const DragSessionData& session = drag_data_;
+    content::WebContents* contents = session.source_dragged_contents();
+    const GURL* url = contents ? &contents->GetLastCommittedURL() : nullptr;
+    if (current_state_ == DragState::kDraggingTabs &&
+        session.num_dragging_tabs() == 1 && session.dragging_groups.empty() &&
+        url && url->SchemeIsHTTPOrHTTPS() && !url->has_username() &&
+        !url->has_password() &&
+        source_browser_view->IsPointInVisibleCrossSpaceSidebarBounds(
+            point_in_screen)) {
+      if (TabDragTarget* target =
+              source_browser_view->GetCrossSpaceTabDragTargetForSidebar()) {
+        return std::tuple(Liveness::kAlive, nullptr, target);
       }
     }
   }

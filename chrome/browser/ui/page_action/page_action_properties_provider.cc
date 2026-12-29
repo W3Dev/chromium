@@ -355,6 +355,14 @@ constexpr auto kPageActionProperties = base::MakeFixedFlatMap<
             .element_identifier = kPageActionOnDeviceAiElementId,
         },
     },
+    {
+        kActionCloudTab,
+        {
+            .histogram_name = "CloudTab",
+            .type = PageActionIconType::kCloudTab,
+            .element_identifier = kPageActionCloudTabElementId,
+        },
+    },
 });
 // LINT.ThenChange(//components/browser_apis/ui_controllers/toolbar/toolbar_ui_api_data_model.mojom:PageActionId,//chrome/browser/ui/page_action/action_ids.h:kActionIds,//tools/metrics/histograms/metadata/page/histograms.xml:PageActionType)
 

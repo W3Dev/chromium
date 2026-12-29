@@ -190,7 +190,10 @@ enum class ProfileKeepAliveOrigin {
   // alive.
   kOmniboxEverywhere = 46,
 
-  kMaxValue = kOmniboxEverywhere,
+  // A registered local Cloud Space owns a persistent isolated profile.
+  kCloudChromeSpace = 47,
+
+  kMaxValue = kCloudChromeSpace,
 };
 // LINT.ThenChange(/tools/metrics/histograms/metadata/profile/enums.xml)
 

@@ -61,6 +61,7 @@ const char kProfileManagementOidcAuthToken[] =
 const char kProfileManagementOidcIdToken[] = "profile_management_oidc_id_token";
 const char kProfileManagementId[] = "profile_management_id";
 const char kProfileManagementOidcState[] = "profile_management_oidc_state";
+const char kLocalAgentsAllowedKey[] = "cloud_chrome_local_agents_can_act";
 const char kUserAcceptedAccountManagement[] =
     "user_accepted_account_management";
 
@@ -460,6 +461,10 @@ bool ProfileAttributesEntry::IsSigninRequired() const {
   return GetBool(kForceSigninProfileLockedKey);
 }
 
+bool ProfileAttributesEntry::AreLocalAgentsAllowed() const {
+  return GetBool(kLocalAgentsAllowedKey);
+}
+
 std::string ProfileAttributesEntry::GetSupervisedUserId() const {
   return GetString(kSupervisedUserId);
 }
@@ -771,6 +776,13 @@ void ProfileAttributesEntry::SetIsEphemeral(bool value) {
   }
 
   SetBool(kProfileIsEphemeral, value);
+}
+
+void ProfileAttributesEntry::SetLocalAgentsAllowed(bool allowed) {
+  if (SetBool(kLocalAgentsAllowedKey, allowed)) {
+    profile_attributes_storage_->NotifyProfileLocalAgentsAllowedChanged(
+        GetPath());
+  }
 }
 
 void ProfileAttributesEntry::SetUserAcceptedAccountManagement(bool value) {

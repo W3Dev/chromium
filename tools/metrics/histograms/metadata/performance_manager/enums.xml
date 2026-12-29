@@ -101,6 +101,8 @@ chromium-metrics-reviews@google.com.
   <int value="27" label="User Edits"/>
   <int value="28" label="GLIC Shared"/>
   <int value="29" label="Web App"/>
+  <int value="30" label="Active agent task"/>
+  <int value="31" label="Form result or exit warning"/>
 </enum>
 
 <!-- LINT.ThenChange(//chrome/browser/performance_manager/policies/cannot_discard_reason.h:CannotDiscardReason) -->

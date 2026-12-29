@@ -2,6 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include "chrome/browser/cloud_chrome/spaces/space_browser_service.h"  // nogncheck
 #include "chrome/browser/ui/startup/default_browser_prompt/default_browser_surface_manager.h"
 
 #include <algorithm>
@@ -110,6 +111,11 @@ void DefaultBrowserSurfaceManager::CloseAll() {
 
 bool DefaultBrowserSurfaceManager::IsBrowserValidForShowing(
     BrowserWindowInterface* browser) {
+  // Not in a window opened for an agent, which the person has not asked for.
+  if (cloud_chrome::spaces::SpaceBrowserService::WasOpenedHiddenWindow(
+          browser)) {
+    return false;
+  }
   return browser->GetType() == BrowserWindowInterface::TYPE_NORMAL &&
          !browser->GetProfile()->IsPrimaryOTRProfileWithRegularParent() &&
          !browser->GetProfile()->IsGuestSession();

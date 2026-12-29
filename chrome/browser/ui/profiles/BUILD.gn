@@ -99,6 +99,7 @@ source_set("impl") {
       "profile_picker.cc",
     ]
     deps += [
+      "//chrome/browser/cloud_chrome:first_run_landing",
       "//chrome/browser/ui:ui_features",
       "//chrome/browser/ui/startup",
     ]

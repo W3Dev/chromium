@@ -1,0 +1,118 @@
+# Copyright 2026 The Cloud Chromium Authors
+# Use of this source code is governed by a BSD-style license that can be
+# found in the LICENSE file.
+
+import("//build/config/ui.gni")
+
+source_set("cloud_chrome") {
+  public = [
+    "agent_control_overlay_view.h",
+    "agent_control_window_controller.h",
+    "agent_notice_controller.h",
+    "agent_notice_view.h",
+    "agent_secret_card_view.h",
+    "analytics_prompt.h",
+    "cloud_tab_chip.h",
+    "command_bar_host.h",
+    "onboarding_window.h",
+    "space_control_indicator.h",
+    "space_sidebar_host_view.h",
+    "space_overview_view.h",
+    "space_selector_view.h",
+  ]
+
+  sources = [
+    "agent_control_overlay_view.cc",
+    "agent_control_overlay_view.h",
+    "agent_control_window_controller.cc",
+    "agent_control_window_controller.h",
+    "agent_notice_controller.cc",
+    "agent_notice_controller.h",
+    "agent_notice_view.cc",
+    "agent_notice_view.h",
+    "agent_secret_card_view.cc",
+    "agent_secret_card_view.h",
+    "analytics_prompt.cc",
+    "analytics_prompt.h",
+    "cloud_tab_chip.cc",
+    "cloud_tab_chip.h",
+    "command_bar_host.cc",
+    "command_bar_host.h",
+    "onboarding_window.cc",
+    "onboarding_window.h",
+    "space_control_indicator.cc",
+    "space_control_indicator.h",
+    "space_sidebar_host_view.cc",
+    "space_sidebar_host_view.h",
+    "space_overview_view.cc",
+    "space_overview_view.h",
+    "space_selector_view.cc",
+    "space_selector_view.h",
+  ]
+
+  public_deps = [
+    "//base",
+    "//chrome/browser/cloud_chrome:agent_control",
+    "//chrome/browser/cloud_chrome:analytics",
+    "//chrome/browser/cloud_chrome:first_run_landing",
+    "//chrome/browser/cloud_chrome:local_agent",
+    "//chrome/browser/tab_list",
+    "//chrome/browser/cloud_chrome:command_bar",
+    "//chrome/browser/cloud_chrome:spaces",
+    "//chrome/browser/ui/tabs",
+    "//chrome/browser/ui/views/bubble",
+    "//chrome/browser/ui/webui/cloud_chrome_command_bar",
+    "//ui/events",
+    "//ui/views",
+    "//url",
+  ]
+
+  deps = [
+    "//chrome/browser/cloud_chrome:cloud_tabs",
+    "//chrome/browser/cloud_chrome:onboarding_host",
+    "//chrome/browser:browser_process",
+    "//chrome/browser:global_features",
+    "//chrome/browser/first_run",
+    "//chrome/browser/lifetime",
+    "//chrome/browser:shell_integration",
+    "//chrome/browser/profiles/keep_alive",
+    "//chrome/browser/ui:accelerator_utils_headers",
+    "//chrome/browser/ui/navigator",
+    "//chrome/common:non_code_constants",
+    "//components/keep_alive_registry",
+    "//components/prefs",
+    "//content/public/common",
+    "//ui/display",
+    "//ui/views/controls/webview",
+    "//chrome/browser/profiles:profile_util",
+    "//chrome/browser/ui/page_action",
+    "//components/constrained_window",
+    "//chrome/app:generated_resources",
+    "//chrome/browser/ui/browser_window",
+    "//chrome/browser/ui/color:color_headers",
+    "//chrome/browser/ui/webui/top_chrome",
+    "//components/tabs:public",
+    "//ui/accessibility",
+    "//ui/base",
+    "//ui/gfx",
+    "//chrome/browser/profiles:profile",
+    "//chrome/browser/ui/views/tabs/dragging:dragging",
+    "//content/public/browser",
+    "//chrome/app/vector_icons",
+    "//components/vector_icons",
+    "//cc/paint",
+    "//components/viz/common",
+    "//skia",
+    "//ui/color",
+    "//ui/compositor",
+    "//ui/menus",
+  ]
+
+  if (use_aura) {
+    deps += [ "//ui/aura" ]
+  }
+
+  if (is_mac) {
+    deps += [ "//chrome/browser:global_keyboard_shortcuts_mac" ]
+  }
+}

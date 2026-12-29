@@ -6,6 +6,7 @@
 #define CONTENT_PUBLIC_BROWSER_DEVTOOLS_AGENT_HOST_H_
 
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -127,6 +128,16 @@ class CONTENT_EXPORT DevToolsAgentHost
   static scoped_refptr<DevToolsAgentHost> CreateForDiscovery();
 
   static bool IsDebuggerAttached(WebContents* web_contents);
+
+  // Returns the opaque token for the current primary document and closes the
+  // WebContents only if that token and URL still match. These browser-process
+  // helpers keep document-token implementation inside content.
+  static std::optional<std::string> GetPrimaryDocumentIdentityFor(
+      WebContents* web_contents);
+  static bool CloseIfDocumentUnchangedFor(
+      WebContents* web_contents,
+      const std::string& expected_document_identity,
+      const std::string& expected_url);
 
   using List = std::vector<scoped_refptr<DevToolsAgentHost>>;
 

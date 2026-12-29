@@ -82,7 +82,12 @@ export function getHtml(this: SettingsAppearancePageElement) {
         ?hidden="${!this.showHr_(
             this.pageVisibility_.setTheme, this.pageVisibility_.homeButton)}">
     </div>
-    <settings-toggle-button elide-label
+    <settings-toggle-button id="spacesToggle"
+        pref-key="cloud_chrome.spaces_enabled"
+        label="$i18n{spacesToggle}"
+        sub-label="$i18n{spacesToggleSubLabel}">
+    </settings-toggle-button>
+    <settings-toggle-button elide-label class="hr"
         ?hidden="${!this.pageVisibility_.homeButton}"
         pref-key="browser.show_home_button" label="$i18n{showHomeButton}"
         sub-label="${this.getShowHomeSubLabel_()}">

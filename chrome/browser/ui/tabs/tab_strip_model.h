@@ -18,6 +18,7 @@
 
 #include "base/containers/span.h"
 #include "base/feature_list.h"
+#include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
 #include "base/functional/function_ref.h"
 #include "base/gtest_prod_util.h"
@@ -342,6 +343,15 @@ class TabStripModel {
   // WebContents to be destroyed, but it may not happen immediately.
   // `close_types` is a bitmask of CloseTypes.
   void CloseWebContentsAt(int index, uint32_t close_types);
+
+  // Installs and evaluates a one-shot authorization callback for a tab close
+  // that may pause for beforeunload UI. Validation runs after the user responds
+  // and before the tab strip commits the close.
+  static void SetBeforeUnloadCloseGuard(
+      content::WebContents* contents,
+      base::RepeatingCallback<bool()> guard);
+  static bool ValidateBeforeUnloadClose(content::WebContents* contents,
+                                        bool user_proceeded);
 
   // Discards `contents` and replaces it with `new_contents`.
   // The WebContents that was discarded is returned and its ownership returns

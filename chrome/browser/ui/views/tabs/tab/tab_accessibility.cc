@@ -4,6 +4,8 @@
 
 #include "chrome/browser/ui/views/tabs/tab/tab_accessibility.h"
 
+#include "base/strings/utf_string_conversions.h"
+#include "chrome/browser/cloud_chrome/cloud_tabs/cloud_tab_helper.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/location_bar/location_bar.h"
 #include "chrome/browser/ui/performance_controls/tab_resource_usage_tab_helper.h"
@@ -102,6 +104,13 @@ std::u16string GetAccessibleTabLabel(const TabInterface* tab,
   std::u16string title =
       is_for_tab ? controller->GetTitleForTab(tab->GetHandle())
                  : controller->GetWindowTitleForTab(tab->GetHandle());
+
+  // CloudChromium: say which tabs run elsewhere.
+  if (auto* cloud = cloud_chrome::cloud_tabs::CloudTabHelper::FromWebContents(
+          tab->GetContents());
+      cloud && cloud->showing_cloud()) {
+    title += base::UTF8ToUTF16(cloud->AccessibleSuffix());
+  }
 
   if (const std::optional<split_tabs::SplitTabId> split = tab->GetSplit()) {
     if (!tab_strip_model->ContainsSplit(split.value())) {

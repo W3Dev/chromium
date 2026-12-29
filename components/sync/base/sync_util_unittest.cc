@@ -46,6 +46,65 @@ TEST(SyncUtilTest, GetSyncServiceURLWithBadCommandLineSwitch) {
               internal::kSyncDevServerUrl == url);
 }
 
+TEST(SyncUtilTest, GetSyncServiceURLForProfileSyncId) {
+  // CloudChromium: a profile sync ID selects our server.
+  base::CommandLine command_line(base::CommandLine::NO_PROGRAM);
+  EXPECT_EQ("https://cloudchromium.w3dev.app/api/sync/"
+            "0b6f7c1e-8f3a-4a7e-9a52-3c1d2b4e5f60",
+            GetSyncServiceURL(command_line, version_info::Channel::STABLE,
+                              "0b6f7c1e-8f3a-4a7e-9a52-3c1d2b4e5f60")
+                .spec());
+  // --sync-url still overrides it.
+  command_line.AppendSwitchASCII(kSyncServiceURL, "https://foo/bar");
+  EXPECT_EQ("https://foo/bar",
+            GetSyncServiceURL(command_line, version_info::Channel::STABLE,
+                              "0b6f7c1e-8f3a-4a7e-9a52-3c1d2b4e5f60")
+                .spec());
+}
+
+TEST(SyncUtilTest, GetSyncServiceURLForProfileSyncIdWithStandInLauncher) {
+  constexpr char kId[] = "0b6f7c1e-8f3a-4a7e-9a52-3c1d2b4e5f60";
+  constexpr char kSwitch[] = "cloudchromium-launcher-origin-for-testing";
+  // A loopback launcher takes over the CloudChromium sync URL.
+  {
+    base::CommandLine command_line(base::CommandLine::NO_PROGRAM);
+    command_line.AppendSwitchASCII(kSwitch, "http://127.0.0.1:8788");
+    EXPECT_EQ(
+        "http://127.0.0.1:8788/api/sync/0b6f7c1e-8f3a-4a7e-9a52-3c1d2b4e5f60",
+        GetSyncServiceURL(command_line, version_info::Channel::STABLE, kId)
+            .spec());
+    // --sync-url still wins.
+    command_line.AppendSwitchASCII(kSyncServiceURL, "https://foo/bar");
+    EXPECT_EQ("https://foo/bar",
+              GetSyncServiceURL(command_line, version_info::Channel::STABLE,
+                                kId)
+                  .spec());
+  }
+  // A plain-http origin that is not loopback, one with a path and a bad value
+  // are ignored: the product origin is used.
+  for (const char* bad : {"http://example.com", "https://example.com/x",
+                          "http://127.0.0.1:1/?q", "not a url", ""}) {
+    base::CommandLine command_line(base::CommandLine::NO_PROGRAM);
+    command_line.AppendSwitchASCII(kSwitch, bad);
+    EXPECT_EQ(
+        "https://cloudchromium.w3dev.app/api/sync/"
+        "0b6f7c1e-8f3a-4a7e-9a52-3c1d2b4e5f60",
+        GetSyncServiceURL(command_line, version_info::Channel::STABLE, kId)
+            .spec())
+        << bad;
+  }
+  // An https launcher is allowed.
+  {
+    base::CommandLine command_line(base::CommandLine::NO_PROGRAM);
+    command_line.AppendSwitchASCII(kSwitch, "https://launcher.example");
+    EXPECT_EQ(
+        "https://launcher.example/api/sync/0b6f7c1e-8f3a-4a7e-9a52-"
+        "3c1d2b4e5f60",
+        GetSyncServiceURL(command_line, version_info::Channel::STABLE, kId)
+            .spec());
+  }
+}
+
 TEST(SyncUtilTest, FormatUserAgentForSync) {
   std::string user_agent =
       internal::FormatUserAgentForSync("TEST", version_info::Channel::UNKNOWN);

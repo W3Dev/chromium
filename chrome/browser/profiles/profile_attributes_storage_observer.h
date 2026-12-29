@@ -44,6 +44,8 @@ class ProfileAttributesStorageObserver {
   virtual void OnProfileSupervisedUserIdChanged(
       const base::FilePath& profile_path) {}
   virtual void OnProfileIsOmittedChanged(const base::FilePath& profile_path) {}
+  virtual void OnProfileLocalAgentsAllowedChanged(
+      const base::FilePath& profile_path) {}
   virtual void OnProfileThemeColorsChanged(const base::FilePath& profile_path) {
   }
   virtual void OnProfileHostedDomainChanged(

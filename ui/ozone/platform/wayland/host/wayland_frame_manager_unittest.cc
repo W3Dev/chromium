@@ -994,6 +994,87 @@ TEST_F(WaylandFrameManagerTest, HideWithMultipleUnconfiguredPendingFrames) {
   PostToServerAndWait([] {});
 }
 
+// A window that was never shown gets no configure event: its frames are
+// answered at once, so that the GPU goes on drawing.
+TEST_F(WaylandFrameManagerTest, NeverShownWindowAnswersItsFrames) {
+  InitBufferManager();
+
+  ::testing::NiceMock<MockWaylandPlatformWindowDelegate> delegate(
+      connection_.get());
+  PlatformWindowInitProperties properties;
+  properties.bounds = gfx::Rect(0, 0, kWidth, kHeight);
+  properties.type = PlatformWindowType::kWindow;
+  auto never_shown =
+      delegate.CreateWaylandWindow(connection_.get(), std::move(properties));
+  ASSERT_TRUE(never_shown);
+
+  {
+    MockSurfaceGpu mock_surface_gpu(buffer_manager_gpu_.get(),
+                                    never_shown->GetWidget());
+    PostToServerAndWait([] {});
+
+    base::RunLoop presentation_loop;
+    for (uint32_t id = 1; id <= 3; ++id) {
+      EXPECT_CALL(mock_surface_gpu,
+                  OnSubmission(id, gfx::SwapResult::SWAP_ACK, _));
+    }
+    EXPECT_CALL(mock_surface_gpu,
+                OnPresentation(
+                    _, Property(&gfx::PresentationFeedback::failed, true)))
+        .Times(::testing::AtLeast(1))
+        .WillRepeatedly(
+            InvokeWithoutArgs(&presentation_loop, &base::RunLoop::Quit));
+
+    for (uint32_t id = 1; id <= 3; ++id) {
+      buffer_manager_gpu_->CreateShmBasedBuffer(MakeFD(), kLength, kBufferSize,
+                                                id);
+      buffer_manager_gpu_->CommitBuffer(
+          never_shown->GetWidget(), /*frame_id=*/id, /*buffer_id=*/id,
+          gfx::FrameData(), gfx::Rect(0, 0, kWidth, kHeight),
+          /*enable_blend=*/true, gfx::RoundedCornersF(),
+          /*surface_scale_factor=*/1.0f, gfx::Rect(0, 0, kWidth, kHeight));
+    }
+    presentation_loop.Run();
+    PostToServerAndWait([] {});
+    Mock::VerifyAndClearExpectations(&mock_surface_gpu);
+  }
+  PostToServerAndWait([] {});
+}
+
+// A window an agent works in is answered the same way after it was shown and
+// hidden again; any other window keeps its frames.
+TEST_F(WaylandFrameManagerTest, HiddenWindowAnswersItsFramesOnlyWhenAsked) {
+  InitBufferManager();
+  ASSERT_TRUE(window_->was_ever_configured());
+  window_->Hide();
+  PostToServerAndWait([] {});
+  ASSERT_FALSE(window_->received_configure_event());
+
+  MockSurfaceGpu mock_surface_gpu(buffer_manager_gpu_.get(),
+                                  window_->GetWidget());
+  PostToServerAndWait([] {});
+  EXPECT_CALL(mock_surface_gpu, OnPresentation(_, _)).Times(0);
+  buffer_manager_gpu_->CreateShmBasedBuffer(MakeFD(), kLength, kBufferSize, 1);
+  buffer_manager_gpu_->CommitBuffer(
+      window_->GetWidget(), /*frame_id=*/1, /*buffer_id=*/1, gfx::FrameData(),
+      gfx::Rect(0, 0, kWidth, kHeight), /*enable_blend=*/true,
+      gfx::RoundedCornersF(), /*surface_scale_factor=*/1.0f,
+      gfx::Rect(0, 0, kWidth, kHeight));
+  PostToServerAndWait([] {});
+  Mock::VerifyAndClearExpectations(&mock_surface_gpu);
+
+  base::RunLoop presentation_loop;
+  EXPECT_CALL(mock_surface_gpu, OnSubmission(1, gfx::SwapResult::SWAP_ACK, _));
+  EXPECT_CALL(mock_surface_gpu,
+              OnPresentation(_, Property(&gfx::PresentationFeedback::failed,
+                                         true)))
+      .WillOnce(InvokeWithoutArgs(&presentation_loop, &base::RunLoop::Quit));
+  window_->SetAnswersFramesWhileHidden(true);
+  presentation_loop.Run();
+  PostToServerAndWait([] {});
+  Mock::VerifyAndClearExpectations(&mock_surface_gpu);
+}
+
 // End-to-end regression test for crbug.com/582622866: hiding an unconfigured
 // `WaylandPopup` after multiple GPU swaps have been committed queues >=2
 // unacked frames in `pending_frames_` and acks them in order on `Hide()`.

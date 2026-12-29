@@ -58,6 +58,9 @@
 #include "chrome/browser/btm/btm_browser_signin_detector_factory.h"
 #include "chrome/browser/chrome_browser_main.h"
 #include "chrome/browser/client_hints/client_hints_factory.h"
+#if !BUILDFLAG(IS_ANDROID)
+#include "chrome/browser/cloud_chrome/cloud_tabs/cloud_tab_service_factory.h"
+#endif
 #include "chrome/browser/collaboration/collaboration_service_factory.h"
 #include "chrome/browser/collaboration/comments/comments_service_factory.h"
 #include "chrome/browser/collaboration/messaging/messaging_backend_service_factory.h"
@@ -900,6 +903,9 @@ void ChromeBrowserMainExtraPartsProfiles::
 #endif
   ChromePolicyBlocklistServiceFactory::GetInstance();
   ChromeSigninClientFactory::GetInstance();
+#if !BUILDFLAG(IS_ANDROID)
+  cloud_chrome::cloud_tabs::CloudTabServiceFactory::GetInstance();
+#endif
   client_certificates::CertificateProvisioningServiceFactory::GetInstance();
   client_certificates::CertificateStoreFactory::GetInstance();
   ClientHintsFactory::GetInstance();

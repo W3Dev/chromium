@@ -44,6 +44,22 @@ ${isGlicVersion() ? html`
       </cr-button>
     </div>
   </div>
+  ${this.accountProfiles_.length > 0 ? html`
+    <div id="accountProfiles">
+      <div id="accountProfilesTitle" class="subtitle">
+        $i18n{accountProfilesTitle}
+      </div>
+      ${this.accountProfiles_.map(item => html`
+        <cr-button class="account-profile"
+            data-profile-sync-id="${item.profileSyncId}"
+            ?disabled="${this.pickerButtonsDisabled_}"
+            @click="${this.onAddAccountProfileClick_}">
+          <div class="profile-card-info prominent-text">${item.name}</div>
+          <span class="account-profile-add">$i18n{accountProfileAdd}</span>
+        </cr-button>
+      `)}
+    </div>
+  ` : ''}
   <div id="footer-text" class="subtitle"
       ?hidden="${this.shouldHideFooterText_()}">
     $i18nRaw{glicAddProfileHelper}

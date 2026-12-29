@@ -49,6 +49,41 @@ class GlicProfileManager;
 class GlicSyntheticTrialManager;
 }  // namespace glic
 
+#if !BUILDFLAG(IS_ANDROID)
+namespace cloud_chrome::account {
+class CloudAccountService;
+}  // namespace cloud_chrome::account
+
+namespace cloud_chrome::analytics {
+class AnalyticsService;
+}  // namespace cloud_chrome::analytics
+
+namespace cloud_chrome::cloud_tabs {
+class CloudSessions;
+}  // namespace cloud_chrome::cloud_tabs
+
+namespace cloud_chrome::machines {
+class MachineRegistry;
+}  // namespace cloud_chrome::machines
+
+namespace cloud_chrome::local_agent {
+class LocalAgentService;
+}  // namespace cloud_chrome::local_agent
+
+namespace cloud_chrome::launcher {
+class CloudLauncherClient;
+}  // namespace cloud_chrome::launcher
+namespace cloud_chrome::tab_sync {
+class CloudTabSyncService;
+}  // namespace cloud_chrome::tab_sync
+namespace cloud_chrome::update {
+class CloudUpdateService;
+}  // namespace cloud_chrome::update
+namespace cloud_chrome::spaces {
+class SpaceBrowserService;
+}  // namespace cloud_chrome::spaces
+#endif
+
 namespace omnibox_everywhere {
 class OmniboxEverywhereController;
 }
@@ -240,6 +275,35 @@ class GlobalFeatures {
   }
 
 #if !BUILDFLAG(IS_ANDROID)
+  cloud_chrome::spaces::SpaceBrowserService* space_browser_service() {
+    return space_browser_service_.get();
+  }
+  cloud_chrome::update::CloudUpdateService* cloud_update_service() {
+    return cloud_update_service_.get();
+  }
+  cloud_chrome::account::CloudAccountService* cloud_account_service() {
+    return cloud_account_service_.get();
+  }
+  cloud_chrome::tab_sync::CloudTabSyncService* cloud_tab_sync_service() {
+    return cloud_tab_sync_service_.get();
+  }
+#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC)
+  cloud_chrome::local_agent::LocalAgentService* local_agent_service() {
+    return local_agent_service_.get();
+  }
+#endif
+  cloud_chrome::launcher::CloudLauncherClient* cloud_launcher_client() {
+    return cloud_launcher_client_.get();
+  }
+  cloud_chrome::machines::MachineRegistry* machine_registry() {
+    return cloud_machine_registry_.get();
+  }
+  cloud_chrome::cloud_tabs::CloudSessions* cloud_sessions() {
+    return cloud_sessions_.get();
+  }
+  cloud_chrome::analytics::AnalyticsService* cloud_analytics_service() {
+    return cloud_analytics_service_.get();
+  }
   // Null unless `autofill::features::kAutofillCustomFormControlScripts` is
   // enabled. Desktop only.
   autofill::CustomFormControlScriptIndex* custom_form_control_script_index() {
@@ -330,6 +394,29 @@ class GlobalFeatures {
   std::unique_ptr<GlobalBrowserCollection> global_browser_collection_;
 
 #if !BUILDFLAG(IS_ANDROID)
+  std::unique_ptr<cloud_chrome::spaces::SpaceBrowserService>
+      space_browser_service_;
+  std::unique_ptr<cloud_chrome::update::CloudUpdateService>
+      cloud_update_service_;
+  std::unique_ptr<cloud_chrome::launcher::CloudLauncherClient>
+      cloud_launcher_client_;
+  // The person's own computers, and the sessions with them and with the hosted
+  // cloud, which asks the launcher client for the sandbox.
+  std::unique_ptr<cloud_chrome::machines::MachineRegistry>
+      cloud_machine_registry_;
+  std::unique_ptr<cloud_chrome::cloud_tabs::CloudSessions> cloud_sessions_;
+  // Opt-in usage statistics. After the launcher client, whose origin it uses.
+  std::unique_ptr<cloud_chrome::analytics::AnalyticsService>
+      cloud_analytics_service_;
+  std::unique_ptr<cloud_chrome::account::CloudAccountService>
+      cloud_account_service_;
+  // After the account service: it observes it and is destroyed first.
+  std::unique_ptr<cloud_chrome::tab_sync::CloudTabSyncService>
+      cloud_tab_sync_service_;
+#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC)
+  std::unique_ptr<cloud_chrome::local_agent::LocalAgentService>
+      local_agent_service_;
+#endif
   std::unique_ptr<autofill::CustomFormControlScriptIndex>
       custom_form_control_script_index_;
 #endif  // !BUILDFLAG(IS_ANDROID)

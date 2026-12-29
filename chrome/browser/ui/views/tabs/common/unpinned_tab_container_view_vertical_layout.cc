@@ -9,6 +9,7 @@
 
 #include "base/numerics/safe_conversions.h"
 #include "chrome/browser/ui/layout_constants.h"
+#include "chrome/browser/ui/views/tabs/common/pinned_tab_container_view.h"
 #include "chrome/browser/ui/views/tabs/common/tab_collection_node.h"
 #include "chrome/browser/ui/views/tabs/common/tab_group_view.h"
 #include "chrome/browser/ui/views/tabs/common/unpinned_tab_container_view.h"
@@ -53,8 +54,12 @@ gfx::Size UnpinnedTabContainerViewVerticalLayout::GetMinimumSize(
     }
   }
 
+  const int tab_height =
+      IsInSpaceSidebar(host)
+          ? kSpaceTabHeight
+          : GetLayoutConstant(LayoutConstant::kVerticalTabHeight);
   const int min_height =
-      base::ClampCeil(GetLayoutConstant(LayoutConstant::kVerticalTabHeight) *
+      base::ClampCeil(tab_height *
                       std::min(1.5f, static_cast<float>(num_children))) +
       (num_children > 1 ? kTabVerticalPadding : 0);
   return gfx::Size(GetLayoutConstant(LayoutConstant::kVerticalTabMinWidth),

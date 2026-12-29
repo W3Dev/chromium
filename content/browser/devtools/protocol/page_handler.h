@@ -16,6 +16,7 @@
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/scoped_observation.h"
+#include "base/timer/timer.h"
 #include "base/types/expected.h"
 #include "build/build_config.h"
 #include "cc/trees/render_frame_metadata.h"
@@ -170,7 +171,8 @@ class PageHandler : public DevToolsDomainHandler,
                            std::optional<int> max_height,
                            std::optional<int> every_nth_frame,
                            std::optional<int> max_frames_in_flight,
-                           std::optional<bool> send_last_frame) override;
+                           std::optional<bool> send_last_frame,
+                           std::optional<int> frame_rate) override;
   void StartScreenRecording(
       std::optional<bool> audio,
       std::optional<int> max_width,
@@ -266,6 +268,7 @@ class PageHandler : public DevToolsDomainHandler,
       std::unique_ptr<CaptureScreenshotCallback> callback,
       const gfx::Size& full_page_size);
   bool EnoughScreencastFramesInFlight();
+  void RequestScreencastRefreshFrame();
   void NotifyScreencastVisibility(bool visible);
   void OnFrameFromVideoConsumer(scoped_refptr<media::VideoFrame> frame);
   void MaybeSendLastScreencastFrame();
@@ -325,6 +328,7 @@ class PageHandler : public DevToolsDomainHandler,
   int session_id_ = 0;
   int frame_counter_ = 0;
   int frames_in_flight_ = 0;
+  base::RepeatingTimer screencast_refresh_timer_;
   std::unique_ptr<Page::ScreencastFrameMetadata> last_frame_metadata_;
   SkBitmap last_frame_;
 

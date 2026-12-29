@@ -6,6 +6,7 @@
 #define CONTENT_BROWSER_DEVTOOLS_WEB_CONTENTS_DEVTOOLS_AGENT_HOST_H_
 
 #include <optional>
+#include <string>
 
 #include "content/browser/devtools/devtools_agent_host_impl.h"
 #include "content/common/content_export.h"
@@ -27,6 +28,15 @@ class CONTENT_EXPORT WebContentsDevToolsAgentHost
       WebContents* web_contents);
 
   static bool IsDebuggerAttached(WebContents* web_contents);
+
+  // Browser-side source-transfer fence. These methods run on the UI sequence;
+  // CloseIfDocumentUnchanged compares the live primary document and URL and
+  // initiates close without yielding between those operations. It refuses to
+  // close documents with active beforeunload handlers because this path cannot
+  // present a user confirmation dialog.
+  std::optional<std::string> GetPrimaryDocumentIdentity();
+  bool CloseIfDocumentUnchanged(const std::string& expected_document_identity,
+                                const std::string& expected_url);
 
   WebContentsDevToolsAgentHost(const WebContentsDevToolsAgentHost&) = delete;
   WebContentsDevToolsAgentHost& operator=(const WebContentsDevToolsAgentHost&) =

@@ -17,6 +17,7 @@
 #include "content/browser/preloading/prerender/prerender_host_registry.h"
 #include "content/browser/renderer_host/frame_tree_node.h"
 #include "content/browser/renderer_host/navigation_request.h"
+#include "content/browser/renderer_host/render_frame_host_impl.h"
 #include "content/browser/web_contents/web_contents_impl.h"
 #include "content/public/browser/devtools_manager_delegate.h"
 #include "content/public/browser/favicon_status.h"
@@ -199,6 +200,53 @@ bool WebContentsDevToolsAgentHost::IsDebuggerAttached(
     WebContents* web_contents) {
   WebContentsDevToolsAgentHost* host = FindAgentHost(web_contents);
   return host && host->IsAttached();
+}
+
+std::optional<std::string>
+WebContentsDevToolsAgentHost::GetPrimaryDocumentIdentity() {
+  WebContents* contents = GetWebContents();
+  if (!contents || !contents->GetPrimaryMainFrame()) {
+    return std::nullopt;
+  }
+  auto* frame = static_cast<RenderFrameHostImpl*>(
+      contents->GetPrimaryMainFrame());
+  return frame->GetDocumentToken().ToString();
+}
+
+bool WebContentsDevToolsAgentHost::CloseIfDocumentUnchanged(
+    const std::string& expected_document_identity,
+    const std::string& expected_url) {
+  WebContents* contents = GetWebContents();
+  if (!contents || !contents->GetPrimaryMainFrame() ||
+      static_cast<WebContentsImpl*>(contents)->GetController().GetPendingEntry()) {
+    return false;
+  }
+  auto* frame = static_cast<RenderFrameHostImpl*>(
+      contents->GetPrimaryMainFrame());
+  if (frame->GetDocumentToken().ToString() != expected_document_identity ||
+      frame->GetLastCommittedURL().spec() != expected_url) {
+    return false;
+  }
+  // This conditional protocol close is used by unattended transfers and
+  // cannot present or wait for a browser-owned confirmation dialog. Inspect
+  // only the current primary frame tree and only explicit beforeunload
+  // handlers; ShouldDispatchBeforeUnload() also considers legacy navigation
+  // behavior and can report a handler for an ordinary page.
+  WebContentsImpl* contents_impl = static_cast<WebContentsImpl*>(contents);
+  for (FrameTreeNode* node : contents_impl->GetPrimaryFrameTree().Nodes()) {
+    RenderFrameHostImpl* active_frame = node->current_frame_host();
+    if (!active_frame->IsRenderFrameLive() ||
+        active_frame->IsNestedWithinFencedFrame()) {
+      continue;
+    }
+    if (active_frame->GetSuddenTerminationDisablerState(
+            blink::mojom::SuddenTerminationDisablerType::kBeforeUnloadHandler)) {
+      return false;
+    }
+  }
+  // ClosePage starts closing on this UI task, immediately after comparison.
+  contents->ClosePage();
+  return true;
 }
 
 // static

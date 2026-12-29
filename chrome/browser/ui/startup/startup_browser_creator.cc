@@ -47,6 +47,9 @@
 #include "chrome/browser/browser_features.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/extensions/startup_helper.h"
+#include "chrome/browser/cloud_chrome/spaces/space_browser_service.h"
+#include "chrome/browser/cloud_chrome/spaces/space_window_switcher.h"
+#include "chrome/browser/ui/views/cloud_chrome/onboarding_window.h"
 #include "chrome/browser/first_run/first_run.h"
 #include "chrome/browser/global_features.h"
 #include "chrome/browser/lifetime/browser_shutdown.h"
@@ -564,6 +567,47 @@ void OpenNewWindowForFirstRun(const base::CommandLine& command_line,
 }
 #endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
 
+#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC)
+// The launch that Cloud Chromium's onboarding window held back.
+void LaunchAfterOnboarding(const base::CommandLine& command_line,
+                           Profile* profile,
+                           const base::FilePath& cur_dir,
+                           const std::vector<GURL>& first_run_urls,
+                           chrome::startup::IsProcessStartup process_startup,
+                           chrome::startup::IsFirstRun is_first_run,
+                           bool proceed) {
+  if (!proceed) {
+    return;
+  }
+  // The Spaces made during the onboarding are waiting, still hidden. On a first
+  // run one of them is the browser window; a link given at the start opens in
+  // it. After a restart the last session has to come back next to them.
+  if (is_first_run == chrome::startup::IsFirstRun::kYes) {
+    auto* switcher = g_browser_process->GetFeatures()
+                         ->space_browser_service()
+                         ->window_switcher();
+    for (BrowserWindowInterface* space : switcher->GetSpaces()) {
+      if (space->GetProfile() != profile) {
+        continue;
+      }
+      if (!switcher->visible_space()) {
+        switcher->SwitchTo(space);
+      }
+      if (command_line.GetArgs().empty()) {
+        ProfileLaunchObserver::AddLaunched(profile);
+        return;
+      }
+      process_startup = chrome::startup::IsProcessStartup::kNo;
+      break;
+    }
+  }
+  StartupBrowserCreator browser_creator;
+  browser_creator.AddFirstRunTabs(first_run_urls);
+  browser_creator.LaunchBrowser(command_line, profile, cur_dir, process_startup,
+                                is_first_run, /*restore_tabbed_browser=*/true);
+}
+#endif  // BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC)
+
 #if BUILDFLAG(IS_CHROMEOS)
 // Returns the app id of the kiosk app associated with the current user session.
 // Returns nullopt for non-kiosk user sessions and for ARCVM kiosk sessions,
@@ -827,6 +871,19 @@ void StartupBrowserCreator::LaunchBrowser(
       fre_service->OpenFirstRunIfNeeded(base::BindOnce(
           &OpenNewWindowForFirstRun, command_line, profile, cur_dir,
           first_run_tabs_, process_startup, is_first_run));
+      return;
+    }
+#endif
+
+#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC)
+    // Cloud Chromium's first run: the onboarding window alone, then this launch.
+    if (cloud_chrome::onboarding_window::MaybeHoldBrowserLaunch(
+            command_line, profile,
+            process_startup == chrome::startup::IsProcessStartup::kYes,
+            base::BindOnce(&LaunchAfterOnboarding, command_line, profile,
+                           cur_dir, first_run_tabs_, process_startup,
+                           is_first_run))) {
+      in_synchronous_profile_launch_ = false;
       return;
     }
 #endif

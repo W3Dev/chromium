@@ -23,6 +23,7 @@
 #include "base/types/optional_util.h"
 #include "base/types/pass_key.h"
 #include "build/build_config.h"
+#include "chrome/browser/cloud_chrome/spaces/space_browser_service.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface_iterator.h"
@@ -393,6 +394,17 @@ NavigationCapturingProcess::MaybeHandleAppNavigation(
     NOTREACHED();
   }
 #endif  // BUILDFLAG(IS_CHROMEOS)
+
+  // (CloudChromium) What a page of an agent opens stays a tab of the agent's
+  // Space: an installed app does not take it into a window of its own, on the
+  // person's screen. No process is made, so redirects are left alone too.
+  if (params.source_contents &&
+      cloud_chrome::spaces::SpaceBrowserService::IsAgentsPage(
+          params.source_contents)) {
+    RecordInitialNavigationCapturingResult(
+        NavigationCapturingInitialResult::kNotHandled);
+    return nullptr;
+  }
 
   if (!AreWebAppsUserInstallable(profile) ||
       GetBrowserWindowCreationStatusForProfile(*profile) !=

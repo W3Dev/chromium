@@ -11673,6 +11673,11 @@ void RenderFrameHostImpl::CreateNewPopupWidget(
     return;
   }
 
+  // Dropping the pipes closes the renderer's popup.
+  if (GetContentClient()->browser()->ShouldRefusePopupWidget(this)) {
+    return;
+  }
+
   // We still need to allocate a widget routing id. Even though the renderer
   // doesn't receive it, the browser side still uses routing ids to track
   // widgets in various global tables.

@@ -425,9 +425,17 @@
     "META": {"sizes": {"includes": [50]}},
     "includes": [3695],
   },
+  "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/cloud_chrome_remote/resources.grd": {
+    "META": {"sizes": {"includes": [10]}},
+    "includes": [3710],
+  },
   "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/components/resources.grd": {
     "META": {"sizes": {"includes": [5]}},
     "includes": [3720],
+  },
+  "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/cloud_chrome_command_bar/resources.grd": {
+    "META": {"sizes": {"includes": [10]}},
+    "includes": [3730],
   },
   "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/compose/resources.grd": {
     "META": {"sizes": {"includes": [20]}},
@@ -472,6 +480,18 @@
   "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/device_log/resources.grd": {
     "META": {"sizes": {"includes": [5],}},
     "includes": [3820],
+  },
+  "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/cloud_chrome_status/resources.grd": {
+    "META": {"sizes": {"includes": [10]}},
+    "includes": [3825],
+  },
+  "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/cloud_chrome_onboarding/resources.grd": {
+    "META": {"sizes": {"includes": [10]}},
+    "includes": [3830],
+  },
+  "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/cloud_tab/resources.grd": {
+    "META": {"sizes": {"includes": [10]}},
+    "includes": [3835],
   },
   "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/discards/resources.grd": {
     "META": {"sizes": {"includes": [30],}},

@@ -26,6 +26,22 @@
 #include "chrome/browser/accessibility/page_colors_controller.h"
 #include "chrome/browser/accessibility/prefers_default_scrollbar_styles_prefs.h"
 #include "chrome/browser/browser_process_impl.h"
+#if !BUILDFLAG(IS_ANDROID)
+#include "chrome/browser/cloud_chrome/account/cloud_account_service.h"
+#include "chrome/browser/cloud_chrome/analytics/analytics_browser.h"
+#include "chrome/browser/cloud_chrome/cloud_tabs/cloud_sessions.h"
+#include "chrome/browser/cloud_chrome/cloud_tabs/cloud_tab_service.h"
+#include "chrome/browser/cloud_chrome/first_run_landing.h"
+#include "chrome/browser/cloud_chrome/launcher/cloud_launcher_client.h"
+#include "chrome/browser/cloud_chrome/machines/machine_registry.h"
+#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC)
+#include "chrome/browser/cloud_chrome/local_agent/local_agent_service.h"  // nogncheck
+#endif
+#include "chrome/browser/cloud_chrome/onboarding/space_setup.h"
+#include "chrome/browser/cloud_chrome/spaces/space_browser_service.h"
+#include "chrome/browser/cloud_chrome/sync/cloud_tab_sync_service.h"
+#include "chrome/browser/cloud_chrome/update/cloud_update_service.h"
+#endif
 #include "chrome/browser/chrome_content_browser_client.h"
 #include "chrome/browser/component_updater/component_updater_prefs.h"
 #include "chrome/browser/context_hub/prefs.h"
@@ -1835,6 +1851,25 @@ void RegisterLocalState(PrefRegistrySimple* registry) {
   autofill::prefs::RegisterLocalStatePrefs(registry);
   breadcrumbs::RegisterPrefs(registry);
   browser_shutdown::RegisterPrefs(registry);
+#if !BUILDFLAG(IS_ANDROID)
+  cloud_chrome::spaces::SpaceBrowserService::RegisterLocalStatePrefs(registry);
+  cloud_chrome::onboarding::SpaceSetup::RegisterLocalStatePrefs(registry);
+  cloud_chrome::RegisterOnboardingLocalStatePrefs(registry);
+  cloud_chrome::update::CloudUpdateService::RegisterLocalStatePrefs(registry);
+  // Usage statistics: off, unanswered, no id, until the person says yes.
+  cloud_chrome::analytics::RegisterLocalStatePrefs(registry);
+  cloud_chrome::launcher::CloudLauncherClient::RegisterLocalStatePrefs(registry);
+  cloud_chrome::machines::MachineRegistry::RegisterLocalStatePrefs(registry);
+  cloud_chrome::account::CloudAccountService::RegisterLocalStatePrefs(registry);
+  cloud_chrome::tab_sync::CloudTabSyncService::RegisterLocalStatePrefs(registry);
+#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC)
+  cloud_chrome::local_agent::LocalAgentService::RegisterLocalStatePrefs(
+      registry);
+#endif
+  // The first-run Cloud browsing hint in the Space sidebar is shown until the
+  // user dismisses it once, across profiles.
+  registry->RegisterBooleanPref(prefs::kCloudChromeStatusHintDismissed, false);
+#endif
   BrowserProcessImpl::RegisterPrefs(registry);
   ChromeContentBrowserClient::RegisterLocalStatePrefs(registry);
 #if BUILDFLAG(CHROME_FOR_TESTING)
@@ -2150,7 +2185,25 @@ void RegisterLocalState(PrefRegistrySimple* registry) {
 // Register prefs applicable to all profiles.
 void RegisterProfilePrefs(user_prefs::PrefRegistrySyncable* registry,
                           const std::string& locale) {
+#if !BUILDFLAG(IS_ANDROID)
+  cloud_chrome::cloud_tabs::CloudTabService::RegisterProfilePrefs(registry);
+  cloud_chrome::cloud_tabs::CloudSessions::RegisterProfilePrefs(registry);
+#endif
   TRACE_EVENT0("browser", "chrome::RegisterProfilePrefs");
+  // Cloud Chromium: Spaces are on by default; the experimental cloud browsing
+  // features stay off until enabled in Labs.
+  registry->RegisterBooleanPref(prefs::kCloudChromeSpacesEnabled, true);
+  registry->RegisterBooleanPref(prefs::kCloudChromeStatusHintDismissed, false);
+  registry->RegisterBooleanPref(prefs::kCloudChromeBrowsingEnabled, false);
+  // Open tabs sync to the CloudChromium account once signed in (default on).
+  registry->RegisterBooleanPref(prefs::kCloudChromeTabSyncEnabled, true);
+  registry->RegisterBooleanPref(prefs::kCloudChromeProfileSyncEnabled, true);
+  registry->RegisterStringPref(prefs::kCloudChromeProfileSyncId, std::string());
+  registry->RegisterStringPref(prefs::kCloudChromeProfileSyncIdOwner,
+                               std::string());
+  registry->RegisterDictionaryPref(prefs::kCloudChromeProfileSyncIdsByAccount);
+  registry->RegisterStringPref(prefs::kCloudChromeProfileSyncEnded,
+                               std::string());
   // User prefs. Please keep this list alphabetized.
   AccessibilityLabelsService::RegisterProfilePrefs(registry);
   registry->RegisterBooleanPref(prefs::kRendererAccessibilityEnabled, true);

@@ -950,6 +950,13 @@ void ProfileAttributesStorage::NotifyProfileIsOmittedChanged(
     observer.OnProfileIsOmittedChanged(profile_path);
 }
 
+void ProfileAttributesStorage::NotifyProfileLocalAgentsAllowedChanged(
+    const base::FilePath& profile_path) const {
+  for (auto& observer : observer_list_) {
+    observer.OnProfileLocalAgentsAllowedChanged(profile_path);
+  }
+}
+
 void ProfileAttributesStorage::NotifyProfileThemeColorsChanged(
     const base::FilePath& profile_path) const {
   for (auto& observer : observer_list_)

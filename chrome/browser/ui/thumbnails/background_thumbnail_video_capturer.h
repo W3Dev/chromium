@@ -45,6 +45,11 @@ class BackgroundThumbnailVideoCapturer
   // This must be called from the browser UI thread.
   void Stop();
 
+  // Asks viz to pull a fresh frame from the target even if the page has not
+  // painted since capture started. Required for one-shot captures of idle
+  // background pages.
+  void RequestRefreshFrame();
+
  private:
   // viz::mojom::FrameSinkVideoConsumer:
   void OnFrameCaptured(

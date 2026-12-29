@@ -76,6 +76,15 @@ class TabStripView final : public views::View,
   void SetCollapsedState(bool is_collapsed);
   void SetIsAnimatingSize(bool is_animating);
 
+  // Cloud Chromium Space layout: installs the "New tab" button pinned below the
+  // tab list. Stock windows have no such child. The sidebar calls this when its
+  // Space layout changes.
+  void SetSpaceLayout(bool space_layout);
+  views::View* space_new_tab_button() const { return space_new_tab_button_; }
+  views::View* space_new_tab_button_for_testing() const {
+    return space_new_tab_button_;
+  }
+
   bool IsPositionInWindowCaption(const gfx::Point& point);
 
   // views::View:
@@ -194,6 +203,9 @@ class TabStripView final : public views::View,
   raw_ptr<HorizontalTabStripOverflowIndicatorView>
       pinned_right_overflow_indicator_ = nullptr;
   raw_ptr<views::Separator> tabs_separator_ = nullptr;
+  // Cloud Chromium Space layout only: the "New tab" button pinned to the bottom
+  // of the sidebar. Null outside the Space layout.
+  raw_ptr<views::View> space_new_tab_button_ = nullptr;
   raw_ptr<views::ScrollView> unpinned_tabs_scroll_view_ = nullptr;
   raw_ptr<UnpinnedTabContainerView> unpinned_tabs_container_view_ = nullptr;
   raw_ptr<HorizontalTabStripOverflowIndicatorView>

@@ -93,6 +93,8 @@ std::ostream& operator<<(std::ostream& out,
       return out << "kFetchKeepAlive";
     case ProfileKeepAliveOrigin::kOmniboxEverywhere:
       return out << "kOmniboxEverywhere";
+    case ProfileKeepAliveOrigin::kCloudChromeSpace:
+      return out << "kCloudChromeSpace";
   }
   NOTREACHED();
 }

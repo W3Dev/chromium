@@ -69,7 +69,8 @@ enum class PageActionIconType {
   kWalletReminderNotice = 49,
   kGmailOtpOptIn = 50,
   kOnDeviceAi = 51,
-  kMaxValue = kOnDeviceAi,
+  kCloudTab = 52,
+  kMaxValue = kCloudTab,
 };
 // LINT.ThenChange(//tools/metrics/histograms/metadata/page/enums.xml:PageActionIconType)
 

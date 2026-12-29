@@ -552,4 +552,13 @@ TEST_F(NavigationPolicyTest, EventAltControlOrMetaLeftClickWithUserEvent) {
             GetPolicyFromEvent(modifiers, button, modifiers, button));
 }
 
+TEST_F(NavigationPolicyTest, AltShiftSplitRequiresRealModifiers) {
+  const int modifiers = WebInputEvent::kShiftKey | WebInputEvent::kAltKey;
+  const auto left = WebMouseEvent::Button::kLeft;
+  EXPECT_EQ(kNavigationPolicySplitView,
+            GetPolicyFromEvent(modifiers, left, modifiers, left));
+  EXPECT_EQ(kNavigationPolicyCurrentTab,
+            GetPolicyFromEvent(modifiers, left, 0, left));
+}
+
 }  // namespace blink

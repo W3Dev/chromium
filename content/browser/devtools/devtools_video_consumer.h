@@ -44,6 +44,10 @@ class CONTENT_EXPORT DevToolsVideoConsumer
   // Stops capturing and resets |capturer_|.
   void StopCapture();
 
+  // Requests a capture of the latest surface, even if it has not changed.
+  // This is used to provide a steady screencast cadence for static pages.
+  void RequestRefreshFrame();
+
   // These functions cache the values passed to them and if we're currently
   // capturing, they call the corresponding |capturer_| functions.
   void SetFrameSinkId(const viz::FrameSinkId& frame_sink_id);

@@ -189,32 +189,38 @@ void AddSharedSyncPageStrings(content::WebUIDataSource* html_source) {
           g_browser_process->GetApplicationLocale())
           .spec();
 
+  // CloudChromium: the encryption wording is about the CloudChromium account;
+  // nothing here sends people to Google. The server never sees the passphrase,
+  // so there is nothing it could reset: forgetting it loses the encrypted data.
   html_source->AddString(
       "passphraseRecover",
-      l10n_util::GetStringFUTF8(IDS_SETTINGS_PASSPHRASE_RECOVER,
-                                base::ASCIIToUTF16(sync_dashboard_url)));
+      "If you forget your passphrase, your encrypted data cannot be "
+      "recovered.");
   html_source->AddString("syncDashboardUrl", sync_dashboard_url);
   html_source->AddString("syncErrorsHelpUrl", chrome::kSyncErrorsHelpURL);
 
   html_source->AddString(
+      "encryptWithGoogleCredentialsLabel",
+      "Encrypt synced data with your CloudChromium account");
+  html_source->AddString(
+      "existingPassphraseLabelWithDate",
+      "Synced data is encrypted with your own passphrase as of $1");
+  html_source->AddString("existingPassphraseLabel",
+                         "Synced data is encrypted with your own passphrase");
+  html_source->AddString("manageSyncedDataTitle", "Manage synced data");
+  html_source->AddString(
       "passphraseResetHintEncryption",
-      l10n_util::GetStringFUTF8(
-          IDS_SETTINGS_PASSPHRASE_RESET_HINT_ACCOUNT_DATA_ENCRYPTION,
-          base::ASCIIToUTF16(sync_dashboard_url)));
+      "This cannot be changed. Your passphrase is not stored by "
+      "CloudChromium, so it cannot be reset.");
   html_source->AddString(
       "passphraseExplanationText",
-      l10n_util::GetStringFUTF8(
-          IDS_SETTINGS_ENCRYPT_ACCOUNT_DATA_WITH_PASSPHRASE_EXPLANATION_TEXT,
-          base::ASCIIToUTF16(sync_dashboard_url)));
+      "Only someone with your passphrase can read your encrypted data. The "
+      "passphrase is not sent to or stored by CloudChromium. If you forget "
+      "it, your encrypted data cannot be recovered, and it cannot be "
+      "changed later. History does not sync while it is on.");
   html_source->AddString(
       "encryptWithSyncPassphraseLabel",
-      l10n_util::GetStringFUTF8(
-          IDS_SETTINGS_ENCRYPT_ACCOUNT_DATA_WITH_PASSPHRASE_LABEL,
-#if BUILDFLAG(IS_CHROMEOS)
-          GetHelpUrlWithBoard(chrome::kSyncEncryptionHelpURL)));
-#else
-          chrome::kSyncEncryptionHelpURL));
-#endif
+      "Encrypt synced data with your own passphrase");
 }
 
 void AddSecureDnsStrings(content::WebUIDataSource* html_source) {

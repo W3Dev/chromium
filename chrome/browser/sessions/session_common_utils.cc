@@ -2,6 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include "chrome/browser/cloud_chrome/local_agent/agent_secrets.h"  // nogncheck
 #include "chrome/browser/sessions/session_common_utils.h"
 
 #include <algorithm>
@@ -12,9 +13,13 @@
 #include "url/gurl.h"
 
 bool ShouldTrackURLForRestore(const GURL& url) {
-  return url.is_valid() && !(url.SchemeIs(content::kChromeUIScheme) &&
-                             (url.host() == chrome::kChromeUIQuitHost ||
-                              url.host() == chrome::kChromeUIRestartHost));
+  return url.is_valid() &&
+         !(url.SchemeIs(content::kChromeUIScheme) &&
+           (url.host() == chrome::kChromeUIQuitHost ||
+            url.host() == chrome::kChromeUIRestartHost)) &&
+         // An address with a password of an agent's sign-in is not saved.
+         !cloud_chrome::local_agent::SecretHideList::Get().IsKeptOutAddress(
+             url);
 }
 
 int GetNavigationIndexToSelect(const sessions::SessionTab& tab) {

@@ -1136,6 +1136,8 @@ class ChromeContentBrowserClient : public content::ContentBrowserClient {
   GetContainerPolicyOverrideForCommit(
       content::NavigationHandle& navigation_handle) override;
 
+  bool ShouldRefusePopupWidget(content::RenderFrameHost* rfh) override;
+  bool ShouldRefuseClipboardWrite(content::RenderFrameHost* rfh) override;
   bool ShouldSkipBeforeUnloadDialog(content::RenderFrameHost* rfh) override;
 
   std::unique_ptr<base::ResponsivenessCalculatorDelegate>

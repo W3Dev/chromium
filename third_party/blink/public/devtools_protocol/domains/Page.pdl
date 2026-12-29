@@ -1220,6 +1220,11 @@ domain Page
       # immediately sent upon screencastFrameAck. This way, overall performance is
       # traded for a better latency.
       optional boolean sendLastFrame
+      # Request periodic refresh captures at this target frame rate, from 1 to
+      # 60 frames per second. This is a best-effort target intended for
+      # continuous remote viewing. If omitted, screencast frames remain
+      # damage-driven.
+      optional integer frameRate
 
   # Starts screencast video recording.
   experimental command startScreenRecording

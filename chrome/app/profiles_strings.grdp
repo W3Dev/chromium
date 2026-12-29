@@ -904,6 +904,12 @@
     </message>
 
     <!-- Profile Picker -->
+    <message name="IDS_PROFILE_PICKER_ACCOUNT_PROFILES_TITLE" desc="Cloud Chromium: Heading above the profiles of the CloudChromium account that are not on this device yet, on the profile picker.">
+      Profiles on your account
+    </message>
+    <message name="IDS_PROFILE_PICKER_ACCOUNT_PROFILE_ADD" desc="Cloud Chromium: Button on the profile picker that creates a local profile for a profile of the CloudChromium account.">
+      Add to this device
+    </message>
     <message name="IDS_PROFILE_PICKER_ADD_SPACE_BUTTON" desc="Text for the add space button on the profile picker main view">
       Add
     </message>

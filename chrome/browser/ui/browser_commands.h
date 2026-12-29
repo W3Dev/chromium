@@ -146,6 +146,12 @@ void NewWindow(BrowserWindowInterface* browser,
 void NewIncognitoWindow(Profile* profile,
                         base::TimeTicks trigger_time = base::TimeTicks());
 void CloseWindow(BrowserWindowInterface* browser);
+// Cloud Chromium Space layout (Labs -> Cloud browsing): before the Close
+// Window command closes a Space window with more than one tab, asks for
+// confirmation. Returns true when this handled the close request (closed,
+// pending confirmation, or already pending); false for a non-Space window, in
+// which case the caller should close it with CloseWindow().
+bool MaybeRequestCloseSpaceWindow(BrowserWindowInterface* browser);
 content::WebContents& NewTab(BrowserWindowInterface* browser,
                              NewTabTypes context);
 void NewTabToRight(BrowserWindowInterface* browser);

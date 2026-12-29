@@ -28,6 +28,14 @@ class WebContents;
 
 }  // namespace content
 
+// Session-restore extra-data key holding a Cloud Chromium Space window's stable
+// Space id (Cloud Chromium Spaces layout). The Spaces registry writes it while
+// the window lives and session restore reads it back into
+// `BrowserWindowCreateParams::space_window_id`, so a Space keeps its identity
+// across restarts.
+inline constexpr char kCloudChromeSpaceWindowIdKey[] =
+    "cloud_chrome_space_window_id";
+
 #if !BUILDFLAG(IS_ANDROID)
 class BrowserWindow;
 #endif
@@ -174,6 +182,12 @@ struct BrowserWindowCreateParams {
   std::optional<bool> vertical_tab_strip_collapsed;
   // Specifies the width for the uncollapsed Vertical Tab Strip.
   std::optional<int> vertical_tab_strip_uncollapsed_width;
+
+  // The Cloud Chromium Space id restored for this window (Cloud Chromium
+  // Spaces layout). Session restore sets it from the window extra data stored
+  // under `kCloudChromeSpaceWindowIdKey`; the Spaces registry binds the window
+  // back to that exact Space id so a Space keeps its identity across restarts.
+  std::string space_window_id;
 
   // Specifies the focused tab group ID, if the window should be created in a
   // focused state.

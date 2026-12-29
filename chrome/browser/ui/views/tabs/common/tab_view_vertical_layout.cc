@@ -7,6 +7,7 @@
 #include "chrome/browser/glic/browser_ui/tab_underline_view.h"
 #include "chrome/browser/ui/layout_constants.h"
 #include "chrome/browser/ui/tabs/vertical_tab_strip_state.h"
+#include "chrome/browser/ui/views/tabs/common/pinned_tab_container_view.h"
 #include "chrome/browser/ui/views/tabs/common/tab_view.h"
 #include "chrome/browser/ui/views/tabs/shared/tab_strip_types.h"
 #include "chrome/browser/ui/views/tabs/tab/alert_indicator_button.h"
@@ -56,9 +57,11 @@ gfx::Size TabViewVerticalLayout::GetPreferredSize(
   return gfx::Size(
       available_size.width().value_or(
           tabs::kVerticalTabStripUncollapsedMaxWidth),
-      GetLayoutConstant(TabView().pinned_
-                            ? LayoutConstant::kVerticalTabPinnedHeight
-                            : LayoutConstant::kVerticalTabHeight));
+      TabView().pinned_
+          ? GetLayoutConstant(LayoutConstant::kVerticalTabPinnedHeight)
+      : IsInSpaceSidebar(host)
+          ? kSpaceTabHeight
+          : GetLayoutConstant(LayoutConstant::kVerticalTabHeight));
 }
 
 views::ProposedLayout TabViewVerticalLayout::CalculateProposedLayout(

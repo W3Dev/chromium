@@ -14,6 +14,20 @@
 #include "build/branding_buildflags.h"
 #include "build/build_config.h"
 #include "chrome/browser/browser_process.h"
+#if !BUILDFLAG(IS_ANDROID)
+#include "chrome/browser/cloud_chrome/account/cloud_account_service.h"
+#include "chrome/browser/cloud_chrome/analytics/analytics_browser.h"
+#include "chrome/browser/cloud_chrome/analytics/analytics_service.h"
+#include "chrome/browser/cloud_chrome/cloud_tabs/cloud_sessions.h"
+#include "chrome/browser/cloud_chrome/launcher/cloud_launcher_client.h"
+#include "chrome/browser/cloud_chrome/machines/machine_registry.h"
+#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC)
+#include "chrome/browser/cloud_chrome/local_agent/local_agent_service.h"  // nogncheck
+#endif
+#include "chrome/browser/cloud_chrome/sync/cloud_tab_sync_service.h"
+#include "chrome/browser/cloud_chrome/spaces/space_browser_service.h"
+#include "chrome/browser/cloud_chrome/update/cloud_update_service.h"
+#endif
 #include "chrome/browser/enterprise/reporting/browser_histogram/browser_histogram_reporting_coordinator.h"
 #include "chrome/browser/glic/glic_profile_manager.h"
 #include "chrome/browser/glic/host/glic_synthetic_trial_manager.h"
@@ -280,10 +294,41 @@ void GlobalFeatures::PostBrowserProcessInitCore() {
 
 void GlobalFeatures::Init() {
   global_browser_collection_ = CreateGlobalBrowserCollection();
+#if !BUILDFLAG(IS_ANDROID)
+  space_browser_service_ =
+      std::make_unique<cloud_chrome::spaces::SpaceBrowserService>();
+  cloud_update_service_ =
+      std::make_unique<cloud_chrome::update::CloudUpdateService>();
+  cloud_launcher_client_ =
+      std::make_unique<cloud_chrome::launcher::CloudLauncherClient>();
+  cloud_machine_registry_ =
+      std::make_unique<cloud_chrome::machines::MachineRegistry>();
+  cloud_sessions_ = std::make_unique<cloud_chrome::cloud_tabs::CloudSessions>(
+      cloud_machine_registry_.get());
+  cloud_analytics_service_ =
+      std::make_unique<cloud_chrome::analytics::AnalyticsService>();
+  cloud_account_service_ =
+      std::make_unique<cloud_chrome::account::CloudAccountService>();
+  cloud_tab_sync_service_ =
+      std::make_unique<cloud_chrome::tab_sync::CloudTabSyncService>();
+#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC)
+  local_agent_service_ =
+      std::make_unique<cloud_chrome::local_agent::LocalAgentService>();
+#endif
+#endif
 }
 
 void GlobalFeatures::PreMainMessageLoopRun() {
 #if !BUILDFLAG(IS_ANDROID)
+  space_browser_service_->InitializeProfiles();
+  cloud_update_service_->Start();
+  cloud_chrome::analytics::StartAnalyticsService(
+      cloud_analytics_service_.get());
+  cloud_account_service_->Start();
+  cloud_tab_sync_service_->Start();
+#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC)
+  local_agent_service_->Start();
+#endif
   // Custom form control scripts are only supported on desktop. Component
   // Updater populates the index once ready;
   // `--autofill-custom-form-control-scripts-dir` can also initialize it from a
@@ -307,7 +352,6 @@ void GlobalFeatures::PreMainMessageLoopRun() {
         *g_browser_process->local_state());
   }
 #endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
-
 #if BUILDFLAG(IS_MAC)
   if (features::IsGlassFrameEnabled()) {
     glass_frame_service_ =
@@ -328,6 +372,22 @@ void GlobalFeatures::PreMainMessageLoopRun() {
 void GlobalFeatures::PostMainMessageLoopRun() {
   browser_histogram_reporting_coordinator_.reset();
 
+#if !BUILDFLAG(IS_ANDROID)
+  // BrowserViews hold window-local sidebar controllers backed by this
+  // service. Tear down the shared registry before ProfileManager destruction
+  // so its profile observations and browser-window callbacks are released
+  // while their owners are still valid.
+#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC)
+  // Its sessions hold Spaces, so it goes first.
+  local_agent_service_.reset();
+#endif
+  space_browser_service_.reset();
+  // Its prompt observes the browser collection; both go before the profiles.
+  cloud_analytics_service_.reset();
+  // Their requests end while the network is still there.
+  cloud_sessions_.reset();
+  cloud_machine_registry_.reset();
+#endif
 #if !BUILDFLAG(IS_ANDROID)
   smart_restart_manager_.reset();
   smart_restart_metrics_observer_.reset();

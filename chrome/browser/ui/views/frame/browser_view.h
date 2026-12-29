@@ -112,6 +112,17 @@ namespace tabs {
 class VerticalTabStripStateController;
 }  // namespace tabs
 
+#if !BUILDFLAG(IS_ANDROID)
+namespace cloud_chrome::spaces {
+class SpaceSidebarController;
+}  // namespace cloud_chrome::spaces
+namespace cloud_chrome::views {
+class AgentControlWindowController;
+class AgentNoticeController;
+class SpaceOverviewView;
+}  // namespace cloud_chrome::views
+#endif
+
 namespace ui {
 class NativeTheme;
 }  // namespace ui
@@ -123,6 +134,7 @@ enum class Channel;
 namespace views {
 class LabelButton;
 class NativeViewHost;
+class View;
 class WebView;
 }  // namespace views
 
@@ -749,6 +761,40 @@ class BrowserView : public BrowserWindow,
 
   // GlobalErrorObserver:
   void OnGlobalErrorsChanged() override;
+#if !BUILDFLAG(IS_ANDROID)
+  // Cloud Chromium Space layout (Labs -> Cloud browsing).
+  bool IsSpaceLayout() const;
+  // Opens the in-window Spaces overview, or closes it when it is open.
+  void ToggleSpacesOverview();
+  // Where the find bar is, for the notices that would be under it.
+  void OnFindBarBoundsForAgentNotices(const gfx::Rect& screen_bounds);
+  cloud_chrome::views::AgentNoticeController* agent_notices_for_testing() {
+    return agent_notice_controller_.get();
+  }
+  bool IsSpacesOverviewOpen() const { return !!spaces_overview_; }
+  cloud_chrome::views::SpaceOverviewView* spaces_overview_for_testing() {
+    return spaces_overview_;
+  }
+  // Handles Alt+S / Alt+Shift+S quick switch and the sidebar toggle. Returns
+  // true when `accelerator` was consumed.
+  bool HandleSpaceLayoutAccelerator(const ui::Accelerator& accelerator);
+
+  // SP-04: while a tab is being dragged, hovering the toolbar Spaces button
+  // for the open delay opens the overview so the tab can be dropped on another
+  // Space's tile. Called from GetTabDragTarget(), i.e. only during a drag.
+  void UpdateSpacesButtonDragHover(const gfx::Point& point_in_screen);
+  void OpenSpacesOverviewForTabDrag();
+
+  // Hover peek of the collapsed sidebar (spaces layout spec §2): the strip is
+  // the leading-edge hover target, installed only in the Space layout.
+  void StartSpaceSidebarPeek();
+  void CancelSpaceSidebarPeek();
+  // Positions the hover strip and the open peek overlay. Runs from Layout().
+  void UpdateSpaceSidebarPeek();
+  views::View* space_sidebar_peek_strip_for_testing() const {
+    return space_sidebar_peek_strip_.get();
+  }
+#endif
 
   // ImmersiveModeController::Observer:
   void OnImmersiveFullscreenEntered() override;
@@ -822,6 +868,14 @@ class BrowserView : public BrowserWindow,
 
   // Returns a `TabDragHandler`, if any available, to handle a tab drag.
   TabDragTarget* GetTabDragTarget(const gfx::Point& point_in_screen);
+  // Returns the product-only URL-reopen target exposed by a Space sidebar row.
+  // Chromium's ordinary tab-strip attachment remains Profile-scoped.
+  TabDragTarget* GetCrossSpaceTabDragTarget(
+      const gfx::Point& point_in_screen);
+  TabDragTarget* GetCrossSpaceTabDragTargetForSidebar();
+  bool IsPointInVisibleCrossSpaceSidebarBounds(
+      const gfx::Point& point_in_screen) const;
+  bool IsRegisteredLocalSpaceWindow() const;
 
 #if BUILDFLAG(IS_CHROMEOS)
   // This is used only for SWA/PWA scenario. Not used when
@@ -1228,6 +1282,30 @@ class BrowserView : public BrowserWindow,
 
   // The view responsible for housing the contents of the vertical tab strip.
   raw_ptr<VerticalTabStripRegionView> vertical_tab_strip_region_view_ = nullptr;
+#if !BUILDFLAG(IS_ANDROID)
+  // Selection is local to this BrowserView; runtime Space state is shared by
+  // the browser-process Space service.
+  std::unique_ptr<cloud_chrome::spaces::SpaceSidebarController>
+      space_sidebar_controller_;
+  raw_ptr<cloud_chrome::views::SpaceOverviewView> spaces_overview_ = nullptr;
+  // The agent control overlay of this window (glow, agent cursor, control bar).
+  std::unique_ptr<cloud_chrome::views::AgentControlWindowController>
+      agent_control_controller_;
+  // What the person is told about local agents' Spaces.
+  std::unique_ptr<cloud_chrome::views::AgentNoticeController>
+      agent_notice_controller_;
+  base::CallbackListSubscription agent_notice_fullscreen_subscription_;
+  void CreateAgentNotices();
+  void EnsureSpacesOverview();
+  void CloseSpacesOverview();
+  // SP-04: opens the overview after a dragged tab hovers the Spaces button.
+  base::OneShotTimer spaces_button_drag_hover_timer_;
+
+  // Cloud Chromium Space layout hover peek: the leading-edge hover target and
+  // the timer that shows the collapsed sidebar as an overlay on hover.
+  raw_ptr<views::View> space_sidebar_peek_strip_ = nullptr;
+  base::OneShotTimer space_peek_show_timer_;
+#endif
   raw_ptr<VerticalTabStripBackgroundBlurBackdrop>
       vertical_tab_strip_background_blur_backdrop_ = nullptr;
 

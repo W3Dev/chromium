@@ -19,6 +19,8 @@ class MockVerticalTabStripStateController
   MOCK_METHOD(void, SetDelegate, (Delegate*), (override));
   MOCK_METHOD(bool, ShouldDisplayVerticalTabs, (), (const, override));
   MOCK_METHOD(void, SetVerticalTabsEnabled, (bool), (override));
+  MOCK_METHOD(void, ForceVerticalTabsForSpaceLayout, (), (override));
+  MOCK_METHOD(bool, IsSpaceLayout, (), (const, override));
   MOCK_METHOD(std::unique_ptr<ScopedEnableStateLock>,
               GetEnableStateLock,
               (),

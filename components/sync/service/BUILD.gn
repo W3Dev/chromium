@@ -55,6 +55,7 @@ static_library("service") {
     "sync_auth_manager.cc",
     "sync_auth_manager.h",
     "sync_client.h",
+    "sync_custom_account_source.h",
     "sync_engine_factory.h",
     "sync_error.cc",
     "sync_error.h",

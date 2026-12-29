@@ -25,6 +25,7 @@
 #include "ui/gfx/geometry/rect.h"
 #include "ui/views/corewm/tooltip_state_manager.h"
 #include "ui/views/widget/tooltip_manager.h"
+#include "ui/views/widget/widget.h"
 #include "ui/wm/public/activation_client.h"
 #include "ui/wm/public/tooltip_observer.h"
 
@@ -415,6 +416,19 @@ void TooltipController::UpdateIfRequired(TooltipTrigger trigger) {
   if (!tooltips_enabled_ || aura::Env::GetInstance()->IsMouseButtonDown() ||
       IsDragDropInProgress() ||
       (trigger == TooltipTrigger::kCursor && !IsCursorVisible())) {
+    state_manager_->HideAndReset();
+    return;
+  }
+
+  // A window that is not on screen gets no tooltip: showing one would put it
+  // there, on Wayland with its parent. Its pages may still be drawn and change
+  // their tooltip, and the mouse may have been over them last. The widget is
+  // asked, since the aura windows of one that is drawn count as visible.
+  const Widget* widget =
+      observed_window_
+          ? Widget::GetTopLevelWidgetForNativeView(observed_window_)
+          : nullptr;
+  if (widget && !widget->IsVisible()) {
     state_manager_->HideAndReset();
     return;
   }

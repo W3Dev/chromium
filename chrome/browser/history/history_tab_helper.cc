@@ -2,6 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include "chrome/browser/cloud_chrome/local_agent/agent_secrets.h"  // nogncheck
 #include "chrome/browser/history/history_tab_helper.h"
 
 #include <optional>
@@ -590,6 +591,18 @@ void HistoryTabHelper::DidFinishNavigation(
     return;
   }
 
+  // A tab of an agent's Space whose address holds a password is not recorded.
+  const auto& secrets = cloud_chrome::local_agent::SecretHideList::Get();
+  if (secrets.KeptOutOfRecords(web_contents(), add_page_args.url,
+                               add_page_args.title.value_or(std::u16string())) ||
+      secrets.KeptOutOfRecords(web_contents(), add_page_args.referrer,
+                               std::u16string()) ||
+      std::ranges::any_of(add_page_args.redirects, [&](const GURL& url) {
+        return secrets.KeptOutOfRecords(web_contents(), url, std::u16string());
+      })) {
+    return;
+  }
+
   UpdateHistoryForNavigation(add_page_args);
 
   if (add_page_args.response_code_category ==
@@ -669,6 +682,11 @@ void HistoryTabHelper::TitleWasSet(NavigationEntry* entry) {
                       history::GetTitleSettingWindow())) {
     history::HistoryService* hs = GetHistoryService();
     if (hs) {
+      if (cloud_chrome::local_agent::SecretHideList::Get().KeptOutOfRecords(
+              web_contents(), entry->GetVirtualURL(),
+              entry->GetTitleForDisplay())) {
+        return;
+      }
       hs->SetPageTitle(entry->GetVirtualURL(), entry->GetTitleForDisplay());
       ++num_title_changes_;
     }

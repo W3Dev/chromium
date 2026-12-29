@@ -15,11 +15,13 @@
 
 class TabStripComboButton;
 class TabStripFlatEdgeButton;
+class TopContainerButton;
 class BrowserWindowInterface;
 class ExpandOnHoverLock;
 
 namespace gfx {
 class Point;
+struct VectorIcon;
 }  // namespace gfx
 
 namespace tabs {
@@ -62,6 +64,16 @@ class VerticalTabStripTopContainer : public views::View,
   // Creates a TopContainerButton (Collapse Button).
   views::LabelButton* AddChildButtonFor(actions::ActionId action_id);
 
+  // Cloud Chromium Space layout: a product icon button laid out just after the
+  // collapse button, shown only while set visible. It is created on first use,
+  // so stock windows never have the child.
+  TopContainerButton* AddProductButton(const gfx::VectorIcon& icon);
+  void SetProductButtonVisible(bool visible);
+
+  // views::View:
+  void AddedToWidget() override;
+  void RemovedFromWidget() override;
+
   TabStripComboButton* GetComboButton();
   views::LabelButton* GetCollapseButton() { return collapse_button_; }
 
@@ -90,6 +102,7 @@ class VerticalTabStripTopContainer : public views::View,
 
  private:
   void OnCollapseButtonContextMenuClosed();
+  void UpdateProductButtonIcon();
 
   // Returns the preferred size of `combo_button_` when laid out horizontally.
   gfx::Size GetComboButtonPreferredSize() const;
@@ -107,6 +120,10 @@ class VerticalTabStripTopContainer : public views::View,
   raw_ptr<BrowserWindowInterface> browser_ = nullptr;
   raw_ptr<TabStripComboButton> combo_button_ = nullptr;
   raw_ptr<views::LabelButton> collapse_button_ = nullptr;
+  raw_ptr<TopContainerButton> product_button_ = nullptr;
+  raw_ptr<const gfx::VectorIcon> product_button_icon_ = nullptr;
+  bool product_button_visible_ = false;
+  base::CallbackListSubscription paint_as_active_subscription_;
 
   base::CallbackListSubscription expand_on_hover_subscription_;
 

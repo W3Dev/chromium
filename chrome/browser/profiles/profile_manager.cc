@@ -125,6 +125,7 @@
 #include "chrome/browser/accessibility/live_caption/live_caption_controller_factory.h"
 #include "chrome/browser/lifetime/application_lifetime_desktop.h"
 #include "chrome/browser/profiles/keep_alive/scoped_profile_keep_alive.h"
+#include "chrome/browser/ui/browser_init_state.h"  // nogncheck
 #include "chrome/browser/ui/browser_window/public/browser_window_interface_iterator.h"  // nogncheck
 #include "chrome/browser/ui/browser_window/public/global_browser_collection.h"  // nogncheck
 #include "components/live_caption/live_caption_controller.h"
@@ -336,6 +337,19 @@ void OnProfileInitialized(ProfileManager::ProfileLoadedCallback client_callback,
       .Run(incognito ? profile->GetPrimaryOTRProfile(/*create_if_needed=*/true)
                      : profile);
 }
+
+#if !BUILDFLAG(IS_ANDROID)
+// A window that no session restores (an agent's Space) does not make its
+// profile one that opens again at the next start. Asked when it opens and when
+// it closes, so that the counts match.
+bool IsOutsideSessionRestore(BrowserWindowInterface* browser) {
+  if (browser->GetType() != BrowserWindowInterface::Type::TYPE_NORMAL) {
+    return false;
+  }
+  BrowserInitState* state = BrowserInitState::From(browser);
+  return state && state->omit_from_session_restore();
+}
+#endif
 
 // Helper function for `ProfileManager` to identify if a profile is ephemeral.
 bool IsRegisteredAsEphemeral(ProfileAttributesStorage* storage,
@@ -2256,7 +2270,7 @@ void ProfileManager::OnBrowserOpened(BrowserWindowInterface* browser) {
   Profile* profile = browser->GetProfile();
   CHECK(profile, base::NotFatalUntil::M162);
 
-  if (!profile->IsOffTheRecord() &&
+  if (!profile->IsOffTheRecord() && !IsOutsideSessionRestore(browser) &&
       !IsRegisteredAsEphemeral(&GetProfileAttributesStorage(),
                                profile->GetPath()) &&
       browser->GetType() != BrowserWindowInterface::Type::TYPE_APP &&
@@ -2274,7 +2288,7 @@ void ProfileManager::OnBrowserOpened(BrowserWindowInterface* browser) {
 void ProfileManager::OnBrowserClosed(BrowserWindowInterface* browser) {
   Profile* profile = browser->GetProfile();
   CHECK(profile, base::NotFatalUntil::M162);
-  if (!profile->IsOffTheRecord() &&
+  if (!profile->IsOffTheRecord() && !IsOutsideSessionRestore(browser) &&
       browser->GetType() != BrowserWindowInterface::Type::TYPE_APP &&
       --browser_counts_[profile] == 0) {
     active_profiles_.erase(std::ranges::find(active_profiles_, profile));

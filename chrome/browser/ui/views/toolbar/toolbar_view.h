@@ -493,6 +493,23 @@ class ToolbarView : public views::AccessiblePaneView,
   // Subscription for when tab strip mode changes
   base::CallbackListSubscription vertical_tab_subscription_;
 
+  // Cloud Chromium Space layout (Labs -> Cloud browsing): the sidebar toggle
+  // shown at the leading edge while the sidebar is collapsed, and the round
+  // Spaces button at the trailing edge.
+  void UpdateSpaceSidebarToggleVisibility();
+  raw_ptr<ToolbarButton> space_sidebar_toggle_ = nullptr;
+  raw_ptr<ToolbarButton> spaces_button_ = nullptr;
+  base::CallbackListSubscription space_collapse_subscription_;
+
+ public:
+  ToolbarButton* space_sidebar_toggle_for_testing() {
+    return space_sidebar_toggle_;
+  }
+  ToolbarButton* spaces_button() { return spaces_button_; }
+  ToolbarButton* spaces_button_for_testing() { return spaces_button_; }
+
+ private:
+
   bool should_display_vertical_tabs_ = false;
   bool should_show_glic_button_ = false;
   bool should_show_glic_secondary_button_ = false;

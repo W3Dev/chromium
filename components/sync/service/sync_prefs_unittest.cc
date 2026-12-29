@@ -67,6 +67,41 @@ class SyncPrefsTest : public testing::Test {
   GaiaId gaia_id_;
 };
 
+// CloudChromium: with a CloudChromium account only open tabs are on by default;
+// "Sync everything" belongs to the account and turns every supported type on;
+// an explicit choice of a type wins over the defaults.
+TEST_F(SyncPrefsTest, CloudAccountDefaultsAreOpenTabsOnly) {
+  base::test::ScopedFeatureList features;
+  features.InitWithFeatures(
+      /*enabled_features=*/{switches::kSyncEnableBookmarksInTransportMode,
+                            kReplaceSyncPromosWithSigninPromosNewSignin},
+      /*disabled_features=*/{});
+  sync_prefs_->SetCloudAccountDefaults(true);
+  EXPECT_FALSE(sync_prefs_->HasKeepEverythingSyncedForAccount(gaia_id_));
+  EXPECT_THAT(sync_prefs_->GetSelectedTypesForAccount(gaia_id_),
+              ContainerEq(UserSelectableTypeSet({UserSelectableType::kTabs})));
+
+  sync_prefs_->SetSelectedTypeForAccount(UserSelectableType::kBookmarks, true,
+                                         gaia_id_);
+  EXPECT_THAT(sync_prefs_->GetSelectedTypesForAccount(gaia_id_),
+              ContainerEq(UserSelectableTypeSet(
+                  {UserSelectableType::kTabs, UserSelectableType::kBookmarks})));
+
+  sync_prefs_->SetKeepEverythingSyncedForAccount(true, gaia_id_);
+  EXPECT_TRUE(sync_prefs_->HasKeepEverythingSyncedForAccount(gaia_id_));
+  EXPECT_TRUE(sync_prefs_->GetSelectedTypesForAccount(gaia_id_).Has(
+      UserSelectableType::kPasswords));
+  EXPECT_TRUE(sync_prefs_->GetSelectedTypesForAccount(gaia_id_).Has(
+      UserSelectableType::kHistory));
+  // Another account is not affected.
+  EXPECT_FALSE(
+      sync_prefs_->HasKeepEverythingSyncedForAccount(GaiaId("someone_else")));
+
+  sync_prefs_->SetKeepEverythingSyncedForAccount(false, gaia_id_);
+  EXPECT_FALSE(sync_prefs_->GetSelectedTypesForAccount(gaia_id_).Has(
+      UserSelectableType::kPasswords));
+}
+
 TEST_F(SyncPrefsTest, EncryptionBootstrapTokenPerAccountSignedOut) {
   scoped_refptr<os_crypt_async::Encryptor> encryptor =
       os_crypt_async::GetTestEncryptorForTesting();

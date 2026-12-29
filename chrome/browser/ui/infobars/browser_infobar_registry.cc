@@ -15,6 +15,7 @@
 #include "build/buildflag.h"
 #include "chrome/app/vector_icons/vector_icons.h"
 #include "chrome/browser/browser_process.h"
+#include "chrome/browser/cloud_chrome/spaces/space_browser_service.h"  // nogncheck
 #include "chrome/browser/infobars/browser_infobar_manager.h"
 #include "chrome/browser/infobars/infobar_features.h"
 #include "chrome/browser/infobars/infobar_spec.h"
@@ -400,6 +401,12 @@ void RegisterInfoBars() {
             .SetIsPromotional(true)
             .SetBrowserFilter(
                 base::BindRepeating([](BrowserWindowInterface* browser) {
+                  // Not in a window opened for an agent, which the person has
+                  // not asked for.
+                  if (cloud_chrome::spaces::SpaceBrowserService::
+                          WasOpenedHiddenWindow(browser)) {
+                    return false;
+                  }
                   const Profile* profile = browser->GetProfile();
                   return browser->GetType() ==
                              BrowserWindowInterface::TYPE_NORMAL &&

@@ -1480,8 +1480,10 @@ IN_PROC_BROWSER_TEST_P(BrowserCommandControllerCustomizeChromeBrowserTest,
   content::WebContents* web_contents =
       browser()->tab_strip_model()->GetActiveWebContents();
   content::WaitForLoadStop(web_contents);
+  // Cloud Chromium hides the Google people section, so the settings router has
+  // no profile page and opens the settings root instead.
   EXPECT_EQ(web_contents->GetVisibleURL().possibly_invalid_spec(),
-            "chrome://settings/manageProfile");
+            "chrome://settings/");
 }
 
 INSTANTIATE_TEST_SUITE_P(,
@@ -1518,8 +1520,10 @@ IN_PROC_BROWSER_TEST_F(BrowserCommandControllerBrowserTestRefreshOnly,
   content::WebContents* web_contents =
       browser()->tab_strip_model()->GetActiveWebContents();
   content::WaitForLoadStop(web_contents);
+  // Cloud Chromium hides the Google people section, so the settings router has
+  // no sync page and opens the settings root instead.
   EXPECT_EQ(web_contents->GetURL().possibly_invalid_spec(),
-            "chrome://settings/syncSetup");
+            "chrome://settings/");
 }
 
 IN_PROC_BROWSER_TEST_F(BrowserCommandControllerBrowserTestRefreshOnly,

@@ -275,6 +275,14 @@ views::ProposedLayout TabStripViewLayout::CalculateVerticalLayout(
                                      unpinned_preferred_height != 0 &&
                                      is_collapsed;
 
+  views::View* space_new_tab_button = tab_strip_view->space_new_tab_button();
+  const int space_button_height =
+      space_new_tab_button
+          ? space_new_tab_button->GetPreferredSize(size_bounds).height()
+          : 0;
+  const int space_button_gap =
+      space_new_tab_button ? region_vertical_padding : 0;
+
   // If the height is bounded, calculate the available space for laying out the
   // pinned and unpinned containers.
   int remaining_height = 0;
@@ -287,6 +295,9 @@ views::ProposedLayout TabStripViewLayout::CalculateVerticalLayout(
       remaining_height -=
           tabs_separator->GetPreferredSize().height() + region_vertical_padding;
     }
+    // Cloud Chromium Space layout: the pinned "New tab" button's room comes
+    // out of what the tab containers may use, so the list scrolls above it.
+    remaining_height -= space_button_height + space_button_gap;
     // Clamp the remaining height to 0 if we have less space.
     remaining_height = std::max(remaining_height, 0);
   }
@@ -342,7 +353,10 @@ views::ProposedLayout TabStripViewLayout::CalculateVerticalLayout(
   if (size_bounds.height().is_bounded()) {
     int min_unpinned_height = 0;
     if (const auto* unpinned_container =
-            tab_strip_view->GetUnpinnedTabsContainer()) {
+            tab_strip_view->GetUnpinnedTabsContainer();
+        unpinned_container && !space_new_tab_button) {
+      // In the Space layout the list gives way instead, so that a short window
+      // does not push the "New tab" button off the sidebar.
       min_unpinned_height = unpinned_container->GetMinimumSize().height();
     }
     unpinned_container_bounds.set_height(
@@ -353,8 +367,26 @@ views::ProposedLayout TabStripViewLayout::CalculateVerticalLayout(
                                      unpinned_tabs_scroll_view->GetVisible(),
                                      unpinned_container_bounds);
 
-  layouts.host_size = gfx::Size(size_bounds.width().value(),
-                                unpinned_container_bounds.bottom());
+  int bottom = unpinned_container_bounds.bottom();
+
+  // Cloud Chromium Space layout: the "New tab" button is pinned to the bottom
+  // of the sidebar, however short or long the tab list is. Stock layouts have
+  // no such child.
+  if (space_new_tab_button) {
+    int button_y = bottom + space_button_gap;
+    if (size_bounds.height().is_bounded()) {
+      button_y = std::max(button_y,
+                          size_bounds.height().value() - space_button_height);
+    }
+    layouts.child_layouts.emplace_back(
+        space_new_tab_button, true,
+        gfx::Rect(region_horizontal_padding, button_y,
+                  size_bounds.width().value() - 2 * region_horizontal_padding,
+                  space_button_height));
+    bottom = button_y + space_button_height;
+  }
+
+  layouts.host_size = gfx::Size(size_bounds.width().value(), bottom);
   return layouts;
 }
 

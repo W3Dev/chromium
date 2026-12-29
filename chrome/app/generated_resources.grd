@@ -651,6 +651,18 @@ are declared in tools/grit/grit_args.gni.
           &amp;New window
         </message>
 
+        <message name="IDS_CREATE_LOCAL_SPACE" desc="The app menu action for creating a local browser Space">
+          Create local Space
+        </message>
+
+        <message name="IDS_CLOUD_CHROME_COMMAND_BAR_TITLE" desc="The name of the floating command bar that opens when the user presses the new tab shortcut. Used as its window title for assistive technology and in the task manager.">
+          Command bar
+        </message>
+
+        <message name="IDS_CLOUDCHROMIUM_UPDATE_AVAILABLE" desc="App menu item shown when a newer CloudChromium release is available. Opens the release page, where the user downloads it.">
+          Update available: <ph name="RELEASE_TAG">$1<ex>v2026-12-18</ex></ph>
+        </message>
+
         <message name="IDS_NEW_INCOGNITO_WINDOW" desc="The text label of a menu item for opening a new Incognito window">
           New &amp;Incognito window
         </message>
@@ -11467,6 +11479,34 @@ Check your passwords anytime in <ph name="GOOGLE_PASSWORD_MANAGER">$1<ex>Google 
           =1 {Move tab to new window}
           other {Move tabs to new window}}
         </message>
+        <message name="IDS_TAB_CXMENU_MOVE_TO_CLOUD_SPACE" desc="The label of the CloudChromium tab context menu item that moves this tab to the cloud.">
+          Move tab to Cloud
+        </message>
+        <message name="IDS_TAB_CXMENU_CANCEL_MOVE_TO_CLOUD" desc="CloudChromium tab context menu item that stops moving this tab to the cloud.">
+          Cancel move to Cloud
+        </message>
+        <message name="IDS_TAB_CXMENU_MOVE_TAB_TO" desc="CloudChromium tab context menu item that opens the list of computers this tab can be moved to.">
+          Move tab to
+        </message>
+        <message name="IDS_TAB_CXMENU_CLOUD_TARGET" desc="The hosted cloud computer, in the CloudChromium list of computers a tab can be moved to.">
+          Cloud
+        </message>
+        <message name="IDS_TAB_CXMENU_MOVE_TO_COMPUTER" desc="CloudChromium tab context menu item that moves this tab to one of the person's own computers.">
+          Move tab to <ph name="COMPUTER">$1<ex>Studio Linux</ex></ph>
+        </message>
+        <message name="IDS_TAB_CXMENU_CANCEL_MOVE_TO_COMPUTER" desc="CloudChromium tab context menu item that stops moving this tab to one of the person's own computers.">
+          Cancel move to <ph name="COMPUTER">$1<ex>Studio Linux</ex></ph>
+        </message>
+        <if expr="is_macosx">
+        <message name="IDS_TAB_CXMENU_BRING_BACK_FROM_CLOUD" desc="CloudChromium tab context menu item that opens a cloud tab's address on this computer again.">
+          Bring tab back to this Mac
+        </message>
+        </if>
+        <if expr="not is_macosx">
+        <message name="IDS_TAB_CXMENU_BRING_BACK_FROM_CLOUD" desc="CloudChromium tab context menu item that opens a cloud tab's address on this computer again.">
+          Bring tab back to this computer
+        </message>
+        </if>
         <message name="IDS_TAB_CXMENU_MOVETOANOTHERWINDOW" desc="The label of the 'Move tabs to another window' Tab context menu item. NOTE: If having no explicit # makes the phrasing awkward, feel free to add a # as necessary. [ICU Syntax]">
           {NUM_TABS, plural,
           =1 {Move tab to another window}
@@ -11589,6 +11629,34 @@ Check your passwords anytime in <ph name="GOOGLE_PASSWORD_MANAGER">$1<ex>Google 
           =1 {Move Tab to New Window}
           other {Move Tabs to New Window}}
         </message>
+        <message name="IDS_TAB_CXMENU_MOVE_TO_CLOUD_SPACE" desc="In Title Case: The label of the CloudChromium tab context menu item that moves this tab to the cloud.">
+          Move Tab to Cloud
+        </message>
+        <message name="IDS_TAB_CXMENU_CANCEL_MOVE_TO_CLOUD" desc="In Title Case: CloudChromium tab context menu item that stops moving this tab to the cloud.">
+          Cancel Move to Cloud
+        </message>
+        <message name="IDS_TAB_CXMENU_MOVE_TAB_TO" desc="In Title Case: CloudChromium tab context menu item that opens the list of computers this tab can be moved to.">
+          Move Tab to
+        </message>
+        <message name="IDS_TAB_CXMENU_CLOUD_TARGET" desc="In Title Case: The hosted cloud computer, in the CloudChromium list of computers a tab can be moved to.">
+          Cloud
+        </message>
+        <message name="IDS_TAB_CXMENU_MOVE_TO_COMPUTER" desc="In Title Case: CloudChromium tab context menu item that moves this tab to one of the person's own computers.">
+          Move Tab to <ph name="COMPUTER">$1<ex>Studio Linux</ex></ph>
+        </message>
+        <message name="IDS_TAB_CXMENU_CANCEL_MOVE_TO_COMPUTER" desc="In Title Case: CloudChromium tab context menu item that stops moving this tab to one of the person's own computers.">
+          Cancel Move to <ph name="COMPUTER">$1<ex>Studio Linux</ex></ph>
+        </message>
+        <if expr="is_macosx">
+        <message name="IDS_TAB_CXMENU_BRING_BACK_FROM_CLOUD" desc="In Title Case: CloudChromium tab context menu item that opens a cloud tab's address on this computer again.">
+          Bring Tab Back to This Mac
+        </message>
+        </if>
+        <if expr="not is_macosx">
+        <message name="IDS_TAB_CXMENU_BRING_BACK_FROM_CLOUD" desc="In Title Case: CloudChromium tab context menu item that opens a cloud tab's address on this computer again.">
+          Bring Tab Back to This Computer
+        </message>
+        </if>
         <message name="IDS_TAB_CXMENU_MOVETOANOTHERWINDOW" desc="In Title Case: The label of the 'Move tabs to another window' Tab context menu item. NOTE: If having no explicit # makes the phrasing awkward, feel free to add a # as necessary. [ICU Syntax]">
           {NUM_TABS, plural,
           =1 {Move Tab to Another Window}

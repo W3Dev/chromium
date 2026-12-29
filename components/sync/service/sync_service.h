@@ -334,6 +334,13 @@ class SyncService : public KeyedService {
   // etc. is considered not granted.
   virtual bool IsLocalSyncEnabled() const = 0;
 
+  // CloudChromium: false when sync talks to a custom, non-Google server (a
+  // CloudChromium account). Chromium features read an active sync type as
+  // consent to send the same data to Google (favicon, page image and Safe
+  // Browsing services, URL-keyed data collection), so GetUploadToGoogleState()
+  // reports NOT_ACTIVE for such a service, as it does for local sync.
+  virtual bool UploadsToGoogle() const;
+
   // Information about the primary account. Note that this account doesn't
   // necessarily have Sync consent (in that case, only Sync-the-transport may be
   // running).

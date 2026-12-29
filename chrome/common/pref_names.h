@@ -3166,6 +3166,75 @@ inline constexpr char kCpuPerformanceTierOverride[] =
 // Value indicating that the CPU performance tier has not been overridden.
 inline constexpr int kCpuPerformanceTierOverrideNone = -1;
 
+// Cloud Chromium: whether Spaces (the Space sidebar with pinned tiles and
+// vertical tabs, the Spaces overview, Alt+S quick switching and the
+// Space-aware command bar) are on for this profile. On by default; the user
+// can turn them off in chrome://settings/appearance. Read when a window is
+// created, so a change applies to new windows and after a relaunch.
+inline constexpr char kCloudChromeSpacesEnabled[] =
+    "cloud_chrome.spaces_enabled";
+
+// Cloud Chromium: whether the experimental cloud browsing features (the cloud
+// tab and Move rows in the command bar, and chrome://cloud-chrome-status) are
+// on for this profile. Off by default; the user opts in from
+// chrome://settings/labs.
+inline constexpr char kCloudChromeBrowsingEnabled[] =
+    "cloud_chrome.browsing_enabled";
+// Local State: whether programs of this user may drive agent Spaces of the
+// running browser (cloud_chrome/local_agent). Off by default.
+inline constexpr char kCloudChromeLocalAgentEnabled[] =
+    "cloud_chrome.local_agent_enabled";
+// Local State: the directory name of the profile agents share. Empty: each
+// agent gets a new, empty profile. Only the Settings page writes it.
+inline constexpr char kCloudChromeLocalAgentSharedProfile[] =
+    "cloud_chrome.local_agent_shared_profile";
+
+// Cloud Chromium: whether this profile's open tabs are synced to the
+// CloudChromium account (design 04-account-sync, section D). On by default; it
+// has an effect only while the browser is signed in to the account. The user
+// turns it off with "Sync open tabs" in chrome://settings/cloudAccount.
+inline constexpr char kCloudChromeTabSyncEnabled[] =
+    "cloud_chrome.tab_sync_enabled";
+
+// Cloud Chromium: whether this profile is listed in "Profiles on your account"
+// (design 04-account-sync, section E). On by default; it has an effect only
+// while the browser is signed in to the account.
+inline constexpr char kCloudChromeProfileSyncEnabled[] =
+    "cloud_chrome.profile_sync_enabled";
+
+// Cloud Chromium: this profile's stable ID on the CloudChromium account (a
+// lowercase UUID), empty until the profile is first published. Never changes
+// once set; a profile created from "Profiles on your account" gets the ID of
+// the profile it stands for.
+inline constexpr char kCloudChromeProfileSyncId[] =
+    "cloud_chrome.profile_sync_id";
+
+// Cloud Chromium: the account (subject) that kCloudChromeProfileSyncId
+// belongs to. An ID names the profile's sync data on one account's server
+// store, so a different account signing in to this profile gets an ID of its
+// own (kCloudChromeProfileSyncIdsByAccount), not this one.
+inline constexpr char kCloudChromeProfileSyncIdOwner[] =
+    "cloud_chrome.profile_sync_id_owner";
+
+// Cloud Chromium: the subject of the account whose sync data this profile
+// deleted ("Delete this profile's synced data") or that another device deleted.
+// While it is the signed-in account, the profile does not sync at all (the
+// sync account source reports no account) until the person turns sync on
+// again, which clears it. Empty when sync was never ended.
+inline constexpr char kCloudChromeProfileSyncEnded[] =
+    "cloud_chrome.profile_sync_ended";
+
+// Cloud Chromium: dictionary of account subject to the profile sync ID this
+// profile uses on that account. Switching back to an account finds its ID.
+inline constexpr char kCloudChromeProfileSyncIdsByAccount[] =
+    "cloud_chrome.profile_sync_ids_by_account";
+
+// Cloud Chromium: whether the user dismissed the first-run Cloud browsing hint
+// card in the Space sidebar. Persisted so the hint is shown only until it is
+// dismissed once.
+inline constexpr char kCloudChromeStatusHintDismissed[] =
+    "cloud_chrome.status_hint_dismissed";
+
 }  // namespace prefs
 
 #endif  // CHROME_COMMON_PREF_NAMES_H_

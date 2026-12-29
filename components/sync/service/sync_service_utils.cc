@@ -16,8 +16,10 @@ namespace syncer {
 
 UploadState GetUploadToGoogleState(const SyncService* sync_service,
                                    DataType type) {
-  // Without a SyncService, or in local-sync mode, there's no upload to Google.
-  if (!sync_service || sync_service->IsLocalSyncEnabled()) {
+  // Without a SyncService, in local-sync mode, or with a custom (CloudChromium)
+  // server, there's no upload to Google.
+  if (!sync_service || sync_service->IsLocalSyncEnabled() ||
+      !sync_service->UploadsToGoogle()) {
     return UploadState::NOT_ACTIVE;
   }
 

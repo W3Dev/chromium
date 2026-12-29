@@ -939,6 +939,10 @@ source_set("profiles_extra_parts_impl") {
     "//ui/webui:buildflags",
   ]
 
+  if (!is_android) {
+    deps += [ "//chrome/browser/cloud_chrome:cloud_tabs" ]
+  }
+
   public_deps = [ "//chrome/browser/search/background" ]
 
   if (is_android) {

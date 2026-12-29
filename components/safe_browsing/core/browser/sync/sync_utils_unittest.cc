@@ -106,6 +106,12 @@ TEST_F(SyncUtilsTest, IsHistorySyncEnabled) {
 
   sync_service.SetLocalSyncEnabled(false);
 
+  // Sync goes to a custom server (a CloudChromium account), not to Google.
+  ASSERT_TRUE(SyncUtils::IsHistorySyncEnabled(&sync_service));
+  sync_service.SetUploadsToGoogle(false);
+  EXPECT_FALSE(SyncUtils::IsHistorySyncEnabled(&sync_service));
+  sync_service.SetUploadsToGoogle(true);
+
   // The sync machinery is disabled for some reason (e.g. via enterprise
   // policy).
   ASSERT_TRUE(SyncUtils::IsHistorySyncEnabled(&sync_service));

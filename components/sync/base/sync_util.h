@@ -27,6 +27,10 @@ inline constexpr char kSyncServerUrl[] =
 inline constexpr char kSyncDevServerUrl[] =
     "https://clients4.google.com/chrome-sync/dev";
 
+// Product origin of the CloudChromium sync server. Visible for testing.
+inline constexpr char kCloudSyncServerUrlPrefix[] =
+    "https://cloudchromium.w3dev.app/api/sync/";
+
 // Formats user agent string from system string and channel. Visible for
 // testing.
 std::string FormatUserAgentForSync(const std::string& system,
@@ -34,8 +38,13 @@ std::string FormatUserAgentForSync(const std::string& system,
 
 }  // namespace internal
 
+// CloudChromium: the sync server of a profile that syncs with a CloudChromium
+// account is https://cloudchromium.w3dev.app/api/sync/<profile_sync_id>. It is
+// used when `profile_sync_id` is non-empty and neither --sync-url nor
+// --gaia-config says otherwise. Without an ID the Google URLs apply.
 GURL GetSyncServiceURL(const base::CommandLine& command_line,
-                       version_info::Channel channel);
+                       version_info::Channel channel,
+                       const std::string& profile_sync_id = std::string());
 
 // Helper to construct a user agent string (ASCII) suitable for use by
 // the syncapi for any HTTP communication. This string is used by the sync

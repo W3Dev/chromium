@@ -4,6 +4,7 @@
 
 #include "chrome/browser/ui/tabs/vertical_tab_strip_state_controller_impl.h"
 
+#include <algorithm>
 #include <optional>
 
 #include "base/i18n/rtl.h"
@@ -160,11 +161,36 @@ void VerticalTabStripStateControllerImpl::SetDelegate(Delegate* delegate) {
   }
 }
 
+bool VerticalTabStripStateControllerImpl::IsSpaceLayout() const {
+  return space_layout_;
+}
+
 bool VerticalTabStripStateControllerImpl::ShouldDisplayVerticalTabs() const {
   return is_vertical_tabs_enabled_;
 }
 
+void VerticalTabStripStateControllerImpl::ForceVerticalTabsForSpaceLayout() {
+  space_layout_ = true;
+  is_vertical_tabs_enabled_ = true;
+  is_expand_on_hover_enabled_ = false;
+  // The Space sidebar width is clamped to 200-360 px (spaces layout spec §1).
+  // This includes a width restored for this window from the session, which is
+  // why the clamp lives here, after the constructor applied any restored
+  // value: one Space can never persist a width outside the Space range.
+  const int clamped_width =
+      std::clamp(state_.uncollapsed_width, kSpaceSidebarMinWidth,
+                 kSpaceSidebarMaxWidth);
+  if (clamped_width != state_.uncollapsed_width) {
+    SetUncollapsedWidth(clamped_width);
+  }
+  // The Space sidebar uses its own sidebar icon for collapse and expand.
+  UpdateCollapseActionItem();
+}
+
 void VerticalTabStripStateControllerImpl::SetVerticalTabsEnabled(bool enabled) {
+  if (space_layout_) {
+    return;
+  }
   // If the user already has a pending mode switch, but tries to change tab
   // strip mode again, ensure the toast is displayed.
   if (enable_state_lock_count_ > 0 && enabled != is_vertical_tabs_enabled_ &&
@@ -225,7 +251,7 @@ void VerticalTabStripStateControllerImpl::SetUncollapsedWidth(int width) {
 }
 
 bool VerticalTabStripStateControllerImpl::IsExpandOnHoverEnabled() const {
-  return is_expand_on_hover_enabled_;
+  return is_expand_on_hover_enabled_ && !space_layout_;
 }
 
 void VerticalTabStripStateControllerImpl::SetExpandOnHoverEnabled(
@@ -258,6 +284,9 @@ void VerticalTabStripStateControllerImpl::NotifyCollapseChanged() {
 }
 
 void VerticalTabStripStateControllerImpl::OnModeChanged() {
+  if (space_layout_) {
+    return;
+  }
   const bool new_enabled =
       pref_service_->GetBoolean(prefs::kVerticalTabsEnabled);
   if (new_enabled &&
@@ -346,7 +375,10 @@ void VerticalTabStripStateControllerImpl::UpdateCollapseActionItem() {
   const bool is_collapsed =
       GetCollapseState() != VerticalTabStripCollapseState::kExpanded;
 
-  const gfx::VectorIcon& icon = (is_collapsed == base::i18n::IsRTL())
+  // CloudChromium: in the Space layout, collapse uses the same sidebar icon
+  // as the toolbar's "Show sidebar" button instead of Chromium's menu icon.
+  const gfx::VectorIcon& icon = space_layout_ ? kDockToLeftIcon
+                                : (is_collapsed == base::i18n::IsRTL())
                                     ? features::IsRoundedIconsEnabled()
                                           ? views::kMenuOpenIcon
                                           : views::kMenuOpenOldIcon

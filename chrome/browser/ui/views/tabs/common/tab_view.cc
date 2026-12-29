@@ -35,7 +35,9 @@
 #include "chrome/browser/ui/ui_features.h"
 #include "chrome/browser/ui/views/event_utils.h"
 #include "chrome/browser/ui/views/frame/browser_frame_view.h"
+#include "chrome/browser/ui/views/frame/vertical_tab_strip_region_view.h"
 #include "chrome/browser/ui/views/frame/themed_background.h"
+#include "chrome/browser/ui/views/tabs/common/pinned_tab_container_view.h"
 #include "chrome/browser/ui/views/tabs/common/split_tab_view.h"
 #include "chrome/browser/ui/views/tabs/common/tab_collection_node.h"
 #include "chrome/browser/ui/views/tabs/common/tab_collection_z_order_manager.h"
@@ -856,6 +858,23 @@ void TabView::PaintChildren(const views::PaintInfo& info) {
   View::PaintChildren(info);
 }
 
+views::View::FocusBehavior TabView::GetFocusBehavior() const {
+  const auto behavior = View::GetFocusBehavior();
+  if (orientation_ != TabStripOrientation::kVertical ||
+      behavior != FocusBehavior::ACCESSIBLE_ONLY) {
+    return behavior;
+  }
+  // Space registration and sidebar attachment can follow tab creation.
+  for (const views::View* ancestor = parent(); ancestor;
+       ancestor = ancestor->parent()) {
+    if (const auto* region =
+            views::AsViewClass<VerticalTabStripRegionView>(ancestor)) {
+      return region->product_sidebar_view() ? FocusBehavior::ALWAYS : behavior;
+    }
+  }
+  return behavior;
+}
+
 void TabView::OnPaint(gfx::Canvas* canvas) {
   // Split pinned tabs have a merged background that is rendered in
   // `SplitTabView`.
@@ -953,6 +972,10 @@ void TabView::OnBoundsChanged(const gfx::Rect& previous_bounds) {
   if (orientation_ == TabStripOrientation::kVertical &&
       previous_bounds.size() != size()) {
     SetClipPath(GetPath());
+    // The radius differs between pinned tiles and Space sidebar rows.
+    if (layer()) {
+      UpdateLayerRoundedCorners();
+    }
   }
 }
 
@@ -1220,10 +1243,6 @@ void TabView::OnTabDataChanged(TabChangeType change_type,
 }
 
 void TabView::SetSelection(bool selected) {
-  if (selected_ == selected) {
-    return;
-  }
-
   selected_ = selected;
   GetViewAccessibility().SetIsSelected(selected_);
 }
@@ -1460,9 +1479,12 @@ void TabView::OnHoverStateChanged() {
 }
 
 SkScalar TabView::GetCornerRadius() const {
-  return SkIntToScalar(
-      GetLayoutConstant(LayoutConstant::kVerticalTabCornerRadius) +
-      (split_ ? GetInsets().height() : 0));
+  // Space sidebar rows are fully rounded pills; pinned tiles are not.
+  const int radius =
+      !pinned_ && IsInSpaceSidebar(this)
+          ? kSpaceTabHeight / 2
+          : GetLayoutConstant(LayoutConstant::kVerticalTabCornerRadius);
+  return SkIntToScalar(radius + (split_ ? GetInsets().height() : 0));
 }
 
 std::optional<performance_manager::freezing::FreezingVote>&

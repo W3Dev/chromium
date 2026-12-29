@@ -1404,6 +1404,55 @@ Response TargetHandler::CloseTarget(const std::string& target_id,
   return Response::Success();
 }
 
+Response TargetHandler::GetDocumentIdentity(
+    const std::string& target_id,
+    std::string* out_document_identity) {
+  scoped_refptr<DevToolsAgentHost> agent_host(
+      DevToolsAgentHost::GetForId(target_id));
+  if (!agent_host) {
+    return Response::InvalidParams(kTargetNotFound);
+  }
+  if (access_mode_ == AccessMode::kAutoAttachOnly &&
+      target_id != owner_target_id_ &&
+      !auto_attached_sessions_.contains(agent_host.get())) {
+    return Response::ServerError(kNotAllowedError);
+  }
+  if (agent_host->GetType() != DevToolsAgentHost::kTypePage) {
+    return Response::InvalidParams("Target is not a page target");
+  }
+  auto* page_host = static_cast<WebContentsDevToolsAgentHost*>(agent_host.get());
+  std::optional<std::string> identity = page_host->GetPrimaryDocumentIdentity();
+  if (!identity) {
+    return Response::InvalidParams("Page has no primary document");
+  }
+  *out_document_identity = std::move(*identity);
+  return Response::Success();
+}
+
+Response TargetHandler::CloseTargetIfUnchanged(
+    const std::string& target_id,
+    const std::string& expected_document_identity,
+    const std::string& expected_url,
+    bool* out_closed) {
+  scoped_refptr<DevToolsAgentHost> agent_host(
+      DevToolsAgentHost::GetForId(target_id));
+  if (!agent_host) {
+    return Response::InvalidParams(kTargetNotFound);
+  }
+  if (access_mode_ == AccessMode::kAutoAttachOnly &&
+      target_id != owner_target_id_ &&
+      !auto_attached_sessions_.contains(agent_host.get())) {
+    return Response::ServerError(kNotAllowedError);
+  }
+  if (agent_host->GetType() != DevToolsAgentHost::kTypePage) {
+    return Response::InvalidParams("Target is not a page target");
+  }
+  auto* page_host = static_cast<WebContentsDevToolsAgentHost*>(agent_host.get());
+  *out_closed = page_host->CloseIfDocumentUnchanged(expected_document_identity,
+                                                    expected_url);
+  return Response::Success();
+}
+
 void TargetHandler::ExposeDevToolsProtocol(
     const std::string& target_id,
     std::optional<std::string> binding_name,

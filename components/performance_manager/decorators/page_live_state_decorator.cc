@@ -87,6 +87,10 @@ class PageLiveStateDataImpl
     DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
     return is_discarded_;
   }
+  bool HasAgentTask() const override {
+    DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+    return has_agent_task_;
+  }
   bool IsAutoDiscardable() const override {
     DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
     return is_auto_discardable_;
@@ -265,6 +269,16 @@ class PageLiveStateDataImpl
       obs.OnIsDiscardedChanged(page_node_);
     }
   }
+  void set_has_agent_task(bool active) {
+    DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+    if (has_agent_task_ == active) {
+      return;
+    }
+    has_agent_task_ = active;
+    for (auto& obs : observers_) {
+      obs.OnHasAgentTaskChanged(page_node_);
+    }
+  }
   void set_is_auto_discardable(bool is_auto_discardable) {
     DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
     if (is_auto_discardable_ == is_auto_discardable)
@@ -362,6 +376,7 @@ class PageLiveStateDataImpl
   bool is_capturing_window_ GUARDED_BY_CONTEXT(sequence_checker_) = false;
   bool is_capturing_display_ GUARDED_BY_CONTEXT(sequence_checker_) = false;
   bool is_discarded_ GUARDED_BY_CONTEXT(sequence_checker_) = false;
+  bool has_agent_task_ GUARDED_BY_CONTEXT(sequence_checker_) = false;
   bool is_auto_discardable_ GUARDED_BY_CONTEXT(sequence_checker_) = true;
   bool is_active_tab_ GUARDED_BY_CONTEXT(sequence_checker_) = false;
   bool is_pinned_tab_ GUARDED_BY_CONTEXT(sequence_checker_) = false;
@@ -559,6 +574,19 @@ void PageLiveStateDecorator::SetIsDiscarded(content::WebContents* contents,
                                             bool is_discarded) {
   SetPropertyForWebContentsPageNode(
       contents, &PageLiveStateDataImpl::set_is_discarded, is_discarded);
+}
+
+// static
+void PageLiveStateDecorator::SetHasAgentTask(content::WebContents* contents,
+                                             bool active) {
+  SetPropertyForWebContentsPageNode(
+      contents, &PageLiveStateDataImpl::set_has_agent_task, active);
+}
+
+// static
+bool PageLiveStateDecorator::HasAgentTask(content::WebContents* contents) {
+  return GetPropertyForWebContentsPageNode<bool>(
+      contents, &PageLiveStateDataImpl::HasAgentTask);
 }
 
 // static
@@ -779,6 +807,7 @@ base::DictValue PageLiveStateDecorator::DescribePageNodeData(
   ret.Set("IsCapturingWindow", data->IsCapturingWindow());
   ret.Set("IsCapturingDisplay", data->IsCapturingDisplay());
   ret.Set("IsDiscarded", data->IsDiscarded());
+  ret.Set("HasAgentTask", data->HasAgentTask());
   ret.Set("IsAutoDiscardable", data->IsAutoDiscardable());
   ret.Set("IsActiveTab", data->IsActiveTab());
   ret.Set("IsPinnedTab", data->IsPinnedTab());

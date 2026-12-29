@@ -32,6 +32,7 @@ source_set("impl") {
       "//base",
       "//chrome/browser:global_features",
       "//chrome/browser/apps/app_service",
+      "//chrome/browser/cloud_chrome:spaces",
       "//chrome/browser/autofill",
       "//chrome/browser/net",
       "//chrome/browser/profiles:profile",

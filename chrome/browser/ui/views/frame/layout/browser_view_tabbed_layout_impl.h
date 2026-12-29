@@ -98,6 +98,15 @@ class BrowserViewTabbedLayoutImpl : public BrowserViewLayoutImpl {
 
   // Ensure that the tab strip width changes monotonically when expanding.
   mutable int last_vertical_tab_strip_width_ = 0;
+
+  // Cloud Chromium Space layout: whether the web contents are drawn as a
+  // rounded card inset from the window edges. Only valid during layout.
+  bool IsSpaceContentCard() const;
+
+  // Cloud Chromium Space layout: true when the last layout rounded the web
+  // contents as a card, so leaving the card (e.g. entering fullscreen) can
+  // clear the radii again.
+  mutable bool space_content_card_applied_ = false;
 };
 
 #endif  // CHROME_BROWSER_UI_VIEWS_FRAME_LAYOUT_BROWSER_VIEW_TABBED_LAYOUT_IMPL_H_

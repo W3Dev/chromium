@@ -97,6 +97,14 @@ void BackgroundThumbnailVideoCapturer::Stop() {
   cur_capture_num_ = 0;
 }
 
+void BackgroundThumbnailVideoCapturer::RequestRefreshFrame() {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+
+  if (video_capturer_) {
+    video_capturer_->RequestRefreshFrame();
+  }
+}
+
 void BackgroundThumbnailVideoCapturer::OnFrameCaptured(
     ::media::mojom::VideoBufferHandlePtr data,
     ::media::mojom::VideoFrameInfoPtr info,

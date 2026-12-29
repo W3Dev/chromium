@@ -194,6 +194,11 @@ class BLINK_EXPORT WebView {
   virtual bool IsActive() const = 0;
   virtual void SetIsActive(bool) = 0;
 
+  // The page behaves as if it had focus, as with DevTools' focus emulation, and
+  // keeps its frame rate although nothing draws it. Used for tabs a local agent
+  // holds, which are never shown.
+  virtual void SetAgentFocusEmulation(bool) = 0;
+
   // Allows setting the state of the various bars exposed via BarProp
   // properties on the window object. The size related fields of
   // WebWindowFeatures are ignored.

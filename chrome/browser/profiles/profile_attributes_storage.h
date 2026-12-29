@@ -202,6 +202,8 @@ class ProfileAttributesStorage {
   void NotifyProfileSupervisedUserIdChanged(
       const base::FilePath& profile_path) const;
   void NotifyProfileIsOmittedChanged(const base::FilePath& profile_path) const;
+  void NotifyProfileLocalAgentsAllowedChanged(
+      const base::FilePath& profile_path) const;
   void NotifyProfileThemeColorsChanged(
       const base::FilePath& profile_path) const;
   void NotifyProfileHostedDomainChanged(

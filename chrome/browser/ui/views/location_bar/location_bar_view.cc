@@ -2,6 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include "chrome/browser/cloud_chrome/cloud_tabs/cloud_tab_helper.h"
+#include "chrome/browser/ui/views/cloud_chrome/cloud_tab_chip.h"
 #include "chrome/browser/ui/views/location_bar/location_bar_view.h"
 
 #include <algorithm>
@@ -2560,6 +2562,15 @@ bool LocationBarView::ShowPageInfoDialog() {
   WebContents* contents = GetWebContents();
   if (!contents) {
     return false;
+  }
+
+  // CloudChromium: this computer's permissions do not apply to a cloud page,
+  // so its site information is the Cloud bubble.
+  if (auto* cloud = cloud_chrome::cloud_tabs::CloudTabHelper::FromWebContents(
+          contents);
+      cloud && cloud->showing_cloud() && browser_) {
+    cloud_chrome::CloudTabChip::Activate(browser_);
+    return true;
   }
 
   content::NavigationEntry* entry = contents->GetController().GetVisibleEntry();

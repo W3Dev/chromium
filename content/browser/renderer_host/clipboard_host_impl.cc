@@ -89,7 +89,10 @@ class FrameClipboardContext : public ClipboardHostImpl::Context {
     return GetContentClient()->browser()->IsClipboardPasteAllowed(
         &*render_frame_host_);
   }
-  bool CanWrite() override { return true; }
+  bool CanWrite() override {
+    return !GetContentClient()->browser()->ShouldRefuseClipboardWrite(
+        &*render_frame_host_);
+  }
 
   BrowserContext* GetBrowserContext() override {
     return GetUserBrowserContext(*render_frame_host_);

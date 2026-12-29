@@ -181,6 +181,10 @@ class ProfileAttributesEntry {
   std::string GetSupervisedUserId() const;
   // Returns true if the profile is an ephemeral profile.
   bool IsEphemeral() const;
+  // Whether agents that programs on this computer run may use this profile
+  // (cloud_chrome/local_agent). Off for every profile until the person turns it
+  // on; never synced.
+  bool AreLocalAgentsAllowed() const;
   // Returns true if the profile is using a default name, typically of the
   // format "Person %d".
   bool IsUsingDefaultName() const;
@@ -264,6 +268,7 @@ class ProfileAttributesEntry {
   // responsibility of the caller to make sure that the entry is set as
   // non-ephemeral only if prefs::kForceEphemeralProfiles is false.
   void SetIsEphemeral(bool value);
+  void SetLocalAgentsAllowed(bool allowed);
   void SetUserAcceptedAccountManagement(bool value);
   bool UserAcceptedAccountManagement() const;
   void SetIsUsingDefaultAvatar(bool value);

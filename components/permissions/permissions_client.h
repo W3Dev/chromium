@@ -380,6 +380,11 @@ class PermissionsClient {
   virtual bool IsActorOperatingOnWebContents(
       content::WebContents* web_contents) const;
 
+  // A page asked for `type` and was refused because an actor is operating on
+  // its tab.
+  virtual void OnRefusedForActor(content::WebContents* web_contents,
+                                 ContentSettingsType type);
+
   virtual favicon::FaviconService* GetFaviconService(
       content::BrowserContext* browser_context);
 };

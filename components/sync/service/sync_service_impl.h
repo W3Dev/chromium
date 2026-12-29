@@ -41,6 +41,7 @@
 #include "components/sync/service/sync_auth_manager.h"
 #include "components/sync/service/sync_client.h"
 #include "components/sync/service/sync_prefs.h"
+#include "components/sync/service/sync_custom_account_source.h"
 #include "components/sync/service/sync_service.h"
 #include "components/sync/service/sync_service_crypto.h"
 #include "components/sync/service/sync_stopped_reporter.h"
@@ -104,6 +105,9 @@ class SyncServiceImpl : public SyncService,
     std::string debug_identifier;
     raw_ptr<os_crypt_async::OSCryptAsync> os_crypt_async = nullptr;
     base::TimeDelta account_managed_status_finder_timeout = base::Seconds(5);
+    // CloudChromium: when set, the account and its bearer token come from here
+    // instead of the profile's Google account (see SyncAuthManager).
+    std::unique_ptr<SyncCustomAccountSource> custom_account_source;
   };
 
   explicit SyncServiceImpl(InitParams init_params);
@@ -128,6 +132,7 @@ class SyncServiceImpl : public SyncService,
   TransportState GetTransportState() const override;
   UserActionableError GetUserActionableError() const override;
   bool IsLocalSyncEnabled() const override;
+  bool UploadsToGoogle() const override;
   CoreAccountInfo GetAccountInfo() const override;
   bool HasSyncConsent() const override;
   GoogleServiceAuthError GetAuthError() const override;
@@ -375,6 +380,15 @@ class SyncServiceImpl : public SyncService,
   // Called when configuration is complete.
   void StartSyncingWithServer();
 
+  // CloudChromium: recomputes `sync_service_url_` from the profile's sync ID
+  // (made now when `create_id`). The URL of a CloudChromium account follows
+  // the ID; --sync-url still wins. Does nothing for Google accounts.
+  void RefreshSyncServiceUrl(bool create_id);
+
+  // CloudChromium: whether sync uses FCM invalidations. A CloudChromium
+  // account does not; the engine polls at the interval the server sets.
+  bool UsesInvalidations() const;
+
   // Notify all observers that a change has occurred.
   void NotifyObservers();
 
@@ -479,7 +493,8 @@ class SyncServiceImpl : public SyncService,
   const std::string debug_identifier_;
 
   // This specifies where to find the sync server.
-  const GURL sync_service_url_;
+  // CloudChromium: follows the profile's sync ID, see RefreshSyncServiceUrl().
+  GURL sync_service_url_;
 
   // A utility object containing logic and state relating to encryption.
   SyncServiceCrypto crypto_;

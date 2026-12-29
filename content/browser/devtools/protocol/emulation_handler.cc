@@ -223,6 +223,7 @@ void EmulationHandler::ResetWebContentsEmulation() {
 }
 
 Response EmulationHandler::Disable() {
+  ++device_metrics_revision_;
   ResetWebContentsEmulation();
   user_agent_ = std::string();
   if (focus_emulation_enabled_)
@@ -868,6 +869,7 @@ Response EmulationHandler::SetDeviceMetricsOverride(
     UpdateScreenOrientationEmulation(enable_orientation_lock);
   }
 
+  ++device_metrics_revision_;
   if (device_emulation_enabled_ && params == device_emulation_params_) {
     // Renderer should answer after size was changed, so that the response is
     // only sent to the client once updates were applied.
@@ -893,6 +895,7 @@ Response EmulationHandler::ClearDeviceMetricsOverride() {
     return Response::ServerError("Can't find the associated web contents");
   if (host_->GetParentOrOuterDocument())
     return Response::ServerError(kCommandIsOnlyAvailableAtTopTarget);
+  ++device_metrics_revision_;
   if (!device_emulation_enabled_)
     return Response::Success();
 

@@ -15,6 +15,7 @@
 #include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversions.h"
 #include "build/build_config.h"
+#include "chrome/browser/cloud_chrome/spaces/space_browser_service.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/intent_picker_tab_helper.h"
 #include "chrome/browser/ui/web_applications/web_app_dialog_utils.h"
@@ -215,6 +216,14 @@ web_app::WebAppRegistrar& AppBannerManagerDesktop::registrar() const {
 AppBannerManager::ShowBannerUiResult AppBannerManagerDesktop::ShowBannerUi(
     WebappInstallSource install_source,
     const InstallBannerConfig& config) {
+  // (CloudChromium) A page of an agent installs nothing: the dialog would be in
+  // a window no one looks at.
+  if (cloud_chrome::spaces::SpaceBrowserService::IsAgentsPage(
+          app_banner_manager_->web_contents())) {
+    cloud_chrome::spaces::SpaceBrowserService::ReportAgentRefusal(
+        app_banner_manager_->web_contents(), "install");
+    return AppBannerManager::ShowBannerUiResult::kFailed;
+  }
   AppBannerSettingsHelper::RecordBannerEvent(
       app_banner_manager_->web_contents(), config,
       AppBannerSettingsHelper::APP_BANNER_EVENT_DID_SHOW,

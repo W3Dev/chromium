@@ -7,6 +7,7 @@
 #include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
+#include "chrome/browser/cloud_chrome/spaces/space_browser_service.h"
 #include "chrome/browser/picture_in_picture/picture_in_picture_occlusion_tracker.h"
 #include "chrome/browser/picture_in_picture/picture_in_picture_window_manager.h"
 #include "chrome/browser/platform_util.h"
@@ -357,6 +358,14 @@ base::OnceClosure ShowDeviceChooserDialog(
     std::unique_ptr<permissions::ChooserController> controller) {
   content::WeakDocumentPtr weak_document = owner->GetWeakDocumentPtr();
   auto* contents = content::WebContents::FromRenderFrameHost(owner);
+
+  // A page an agent works on asks for no device of the person's. Dropping the
+  // controller answers the page as a closed box would.
+  if (cloud_chrome::spaces::SpaceBrowserService::IsAgentsPage(contents)) {
+    cloud_chrome::spaces::SpaceBrowserService::ReportAgentRefusal(contents,
+                                                                  "device");
+    return base::DoNothing();
+  }
 
 #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
   auto* browser_context = owner->GetBrowserContext();

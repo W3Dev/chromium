@@ -87,6 +87,11 @@ constexpr double kVerticalTabStripOutlineFadeOnHover = 0.5;
 // enabled and expand-on-hover is active.
 constexpr double kGlassExpandOnHoverOpacity = 0.95;
 
+// Cloud Chromium Space layout (Labs -> Cloud browsing): the web contents are
+// drawn as a rounded card inset from the window edges (spaces layout spec §1).
+constexpr int kSpaceContentCardInset = 8;
+constexpr int kSpaceContentCardCornerRadius = 10;
+
 // Increases the leading or trailing exclusion padding to `minimum`.
 void IncreasePaddingToMinimum(BrowserLayoutParams& params, int minimum) {
   // Default to increasing the trailing exclusion padding. On ChromeOS, the
@@ -977,8 +982,9 @@ BrowserViewTabbedLayoutImpl::CalculateProposedLayout(
       if (vertical_tab_strip_animation.current_motion) {
         clip_content_for_animation =
             vertical_tab_strip_animation.is_expanding_or_collapsing();
-        unclipped_contents_region.Inset(
-            gfx::Insets::TLBR(0, tabs::kVerticalTabStripCollapsedWidth, 0, 0));
+        unclipped_contents_region.Inset(gfx::Insets::TLBR(
+            0, views().vertical_tab_strip_region_view->GetCollapsedWidth(), 0,
+            0));
       } else {
         unclipped_contents_region.Inset(gfx::Insets::TLBR(
             0, horizontal_layout.vertical_tab_strip_width, 0, 0));
@@ -1092,7 +1098,9 @@ BrowserViewTabbedLayoutImpl::CalculateProposedLayout(
     } else {
       main_background_bounds = params.visual_client_area;
     }
-    const bool main_background_visibility = horizontal_layout.has_side_panel();
+    // The Space layout's contents card leaves a margin that nothing else paints.
+    const bool main_background_visibility =
+        horizontal_layout.has_side_panel() || IsSpaceContentCard();
     main_background_layout =
         &layout.AddChild(views().main_background_region, main_background_bounds,
                          main_background_visibility);
@@ -1286,11 +1294,28 @@ BrowserViewTabbedLayoutImpl::CalculateProposedLayout(
     content_right =
         std::min(content_right, browser_params.visual_client_area.right());
   }
+
+  // Cloud Chromium Space layout: the contents (including docked devtools and
+  // side panels, which live inside the contents container) sit in a rounded
+  // card inset from the trailing and bottom window edges. The leading edge
+  // stays flush with the expanded sidebar; with the sidebar collapsed it is
+  // inset too. Fullscreen keeps the stock edge-to-edge contents.
+  const bool space_content_card = IsSpaceContentCard();
+  gfx::Rect contents_bounds(content_left, params.visual_client_area.y(),
+                            content_right - content_left,
+                            params.visual_client_area.height());
+  if (space_content_card) {
+    const bool is_rtl = base::i18n::IsRTL();
+    const int leading_inset =
+        horizontal_layout.vertical_tab_strip_width > 0
+            ? 0
+            : kSpaceContentCardInset;
+    contents_bounds.Inset(gfx::Insets::TLBR(
+        0, is_rtl ? kSpaceContentCardInset : leading_inset,
+        kSpaceContentCardInset, is_rtl ? leading_inset : kSpaceContentCardInset));
+  }
   auto& contents_layout =
-      layout.AddChild(views().multi_contents_view,
-                      gfx::Rect(content_left, params.visual_client_area.y(),
-                                content_right - content_left,
-                                params.visual_client_area.height()));
+      layout.AddChild(views().multi_contents_view, contents_bounds);
 
   // Maybe expand and clip the web contents to avoid issues during animation.
   if (browser_animations::GetPanelAnimationType() ==
@@ -1586,23 +1611,40 @@ void BrowserViewTabbedLayoutImpl::DoPreLayoutComputations(
 
 void BrowserViewTabbedLayoutImpl::DoPostLayoutVisualAdjustments(
     const BrowserLayoutParams& params) {
-  // If the window goes out of glass mode, these changes won't hurt anything.
-  if (in_glass_mode()) {
-    gfx::RoundedCornersF content_corners;
-    if (layout_data_->tab_strip_type == TabStripType::kVertical &&
-        !is_fullscreen(layout_data_->window_state)) {
-      // Note that this will set a lower leading corner on the multi contents
-      // view even if there's a shadow box, but since the curve is effectively
-      // the same this will not produce a visual bug.
-      const int radius =
-          views().vertical_tab_strip_bottom_corner->GetCornerRadius();
-      if (base::i18n::IsRTL()) {
-        content_corners.set_lower_right(radius);
-      } else {
-        content_corners.set_lower_left(radius);
-      }
+  // Cloud Chromium Space layout: round every corner of the contents card. The
+  // radii cascade through the existing rounded-contents machinery
+  // (MultiContentsView -> ContentsContainerView), so docked devtools and side
+  // panels inside the contents container follow the card shape.
+  const bool space_content_card = IsSpaceContentCard();
+  if (space_content_card) {
+    views().multi_contents_view->SetBackgroundRadii(
+        gfx::RoundedCornersF(kSpaceContentCardCornerRadius));
+    space_content_card_applied_ = true;
+  } else {
+    if (space_content_card_applied_) {
+      // Leaving the card (e.g. fullscreen) restores the stock square corners
+      // unless the glass branch below reapplies the stock curve.
+      views().multi_contents_view->SetBackgroundRadii(gfx::RoundedCornersF());
+      space_content_card_applied_ = false;
     }
-    views().multi_contents_view->SetBackgroundRadii(content_corners);
+    // If the window goes out of glass mode, these changes won't hurt anything.
+    if (in_glass_mode()) {
+      gfx::RoundedCornersF content_corners;
+      if (layout_data_->tab_strip_type == TabStripType::kVertical &&
+          !is_fullscreen(layout_data_->window_state)) {
+        // Note that this will set a lower leading corner on the multi contents
+        // view even if there's a shadow box, but since the curve is effectively
+        // the same this will not produce a visual bug.
+        const int radius =
+            views().vertical_tab_strip_bottom_corner->GetCornerRadius();
+        if (base::i18n::IsRTL()) {
+          content_corners.set_lower_right(radius);
+        } else {
+          content_corners.set_lower_left(radius);
+        }
+      }
+      views().multi_contents_view->SetBackgroundRadii(content_corners);
+    }
   }
 
   // Want to cut the vertical tabstrip and its decorations out of the top
@@ -1990,6 +2032,15 @@ void BrowserViewTabbedLayoutImpl::DoPostLayoutVisualAdjustments(
     CHECK(main_background)
         << "Expected main background region to have a CustomCornersBackground.";
 
+    // Around the Space layout's contents card the frame shows, as in the
+    // sidebar. A side panel keeps the stock colour behind it.
+    const bool shows_frame =
+        IsSpaceContentCard() &&
+        !(views().side_panel && views().side_panel->GetVisible());
+    main_background->SetPrimaryColor(
+        shows_frame ? CustomCorners::ColorChoice(CustomCorners::FrameTheme())
+                    : CustomCorners::ColorChoice(CustomCorners::ToolbarTheme()));
+
     // Do the main area cutouts. These adjustments need to be made regardless of
     // whether the current window is in glass mode.
     if (features::IsGlassFrameEnabled()) {
@@ -2029,6 +2080,13 @@ void BrowserViewTabbedLayoutImpl::DoPostLayoutVisualAdjustments(
 
     main_background->SetCorners(main_background_corners);
   }
+}
+
+bool BrowserViewTabbedLayoutImpl::IsSpaceContentCard() const {
+  return layout_data_->tab_strip_type == TabStripType::kVertical &&
+         views().vertical_tab_strip_region_view &&
+         views().vertical_tab_strip_region_view->space_layout() &&
+         !is_fullscreen(layout_data_->window_state);
 }
 
 void BrowserViewTabbedLayoutImpl::DoPostLayoutCleanup() {

@@ -581,6 +581,8 @@ actions::ActionId MojomPageActionIdToActionId(
       return kActionGmailOtpOptIn;
     case MojomPageActionId::kActionOnDeviceAi:
       return kActionOnDeviceAi;
+    case MojomPageActionId::kActionCloudTab:
+      return kActionCloudTab;
   }
   NOTREACHED();
 }
@@ -661,6 +663,8 @@ MojomPageActionId ActionIdToMojomPageActionId(actions::ActionId action_id) {
       return MojomPageActionId::kActionGmailOtpOptIn;
     case kActionOnDeviceAi:
       return MojomPageActionId::kActionOnDeviceAi;
+    case kActionCloudTab:
+      return MojomPageActionId::kActionCloudTab;
   }
   NOTREACHED();
 }

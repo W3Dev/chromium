@@ -979,6 +979,13 @@ void FreezingPolicy::OnIsCapturingWindowChanged(const PageNode* page_node) {
                              CannotFreezeReason::kCapturingWindow);
 }
 
+void FreezingPolicy::OnHasAgentTaskChanged(const PageNode* page_node) {
+  OnCannotFreezeReasonChange(
+      page_node,
+      PageLiveStateDecorator::Data::FromPageNode(page_node)->HasAgentTask(),
+      CannotFreezeReason::kAgentTask);
+}
+
 void FreezingPolicy::OnIsCapturingDisplayChanged(const PageNode* page_node) {
   OnCannotFreezeReasonChange(page_node,
                              /*add=*/IsPageCapturingDisplay(page_node),

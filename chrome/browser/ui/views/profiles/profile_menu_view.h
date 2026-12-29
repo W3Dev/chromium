@@ -118,6 +118,7 @@ class ProfileMenuView : public ProfileMenuViewBase {
   void MaybeBuildBatchUploadButton();
   void BuildAutofillSettingsButton();
   void BuildCustomizeProfileButton();
+  void MaybeBuildCloudChromeAgentsButton();
   void MaybeBuildChromeAccountSettingsButtonWithSync();
   void MaybeBuildChromeAccountSettingsButton();
   void MaybeBuildGoogleServicesSettingsButton();

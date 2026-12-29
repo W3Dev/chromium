@@ -84,6 +84,7 @@ source_set("impl") {
 
   deps = [
     "//chrome/browser:buildflags",
+    "//chrome/browser/cloud_chrome:agent_secret_list",
     "//chrome/browser/glic",
     "//chrome/browser/lifetime",
     "//chrome/browser/search",

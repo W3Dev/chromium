@@ -2,6 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include "chrome/browser/cloud_chrome/spaces/space_browser_service.h"  // nogncheck
 #include "chrome/browser/ui/exclusive_access/fullscreen_controller.h"
 
 #include "base/auto_reset.h"
@@ -190,6 +191,11 @@ bool FullscreenController::IsFullscreenCausedByTab() const {
 
 bool FullscreenController::CanEnterFullscreenModeForTab(
     content::RenderFrameHost* requesting_frame) {
+  // A page an agent holds takes over no screen.
+  if (cloud_chrome::spaces::SpaceBrowserService::IsAgentHeldContents(
+          content::WebContents::FromRenderFrameHost(requesting_frame))) {
+    return false;
+  }
   CHECK(requesting_frame, base::NotFatalUntil::M162);
   auto* web_contents = WebContents::FromRenderFrameHost(requesting_frame);
   CHECK(web_contents, base::NotFatalUntil::M162);

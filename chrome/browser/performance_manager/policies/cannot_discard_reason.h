@@ -42,7 +42,9 @@ enum class CannotDiscardReason {
   kGlicShared = 28,
   kWebApp = 29,
 
-  kMaxValue = kWebApp,
+  kAgentTask = 30,
+  kPageState = 31,
+  kMaxValue = kPageState,
 };
 // LINT.ThenChange(//tools/metrics/histograms/enums.xml:CannotDiscardReason)
 

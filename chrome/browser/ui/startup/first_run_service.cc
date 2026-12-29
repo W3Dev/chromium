@@ -14,6 +14,7 @@
 #include "base/no_destructor.h"
 #include "build/build_config.h"
 #include "chrome/browser/browser_process.h"
+#include "chrome/browser/cloud_chrome/first_run_landing.h"
 #include "chrome/browser/first_run/first_run.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/profiles/profile_selections.h"
@@ -50,6 +51,12 @@ bool IsFirstRunEligibleProfile(Profile* profile) {
 
 bool IsFirstRunEligibleProcess() {
   if (!first_run::IsChromeFirstRun()) {
+    return false;
+  }
+
+  // Cloud Chromium has its own first-run page. Chromium's screen in front of it
+  // would ask twice, with the default browser switched on beforehand.
+  if (cloud_chrome::ReplacesChromiumFirstRun()) {
     return false;
   }
 

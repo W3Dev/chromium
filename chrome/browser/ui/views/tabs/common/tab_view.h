@@ -138,6 +138,7 @@ class TabView : public views::View,
   // views::View
   gfx::Size GetMinimumSize() const override;
   void Layout(PassKey) override;
+  FocusBehavior GetFocusBehavior() const override;
   bool OnKeyPressed(const ui::KeyEvent& event) override;
   bool OnKeyReleased(const ui::KeyEvent& event) override;
   bool OnMousePressed(const ui::MouseEvent& event) override;

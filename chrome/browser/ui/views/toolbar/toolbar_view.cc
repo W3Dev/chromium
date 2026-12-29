@@ -12,6 +12,7 @@
 #include "base/containers/fixed_flat_map.h"
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
 #include "base/i18n/number_formatting.h"
 #include "base/i18n/rtl.h"
 #include "base/metrics/histogram_functions.h"
@@ -77,6 +78,7 @@
 #include "chrome/browser/ui/views/extensions/extensions_toolbar_coordinator.h"
 #include "chrome/browser/ui/views/extensions/extensions_toolbar_desktop.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
+#include "chrome/app/vector_icons/vector_icons.h"
 #include "chrome/browser/ui/views/frame/custom_corners_background.h"
 #include "chrome/browser/ui/views/frame/top_container_view.h"
 #include "chrome/browser/ui/views/global_media_controls/media_toolbar_button.h"
@@ -431,6 +433,24 @@ void ToolbarView::Init() {
 #endif
 
   // Always add children in order from left to right, for accessibility.
+  auto* space_state_controller =
+      tabs::VerticalTabStripStateController::From(browser_);
+  const bool space_layout =
+      space_state_controller && space_state_controller->IsSpaceLayout();
+  if (space_layout) {
+    auto toggle = std::make_unique<ToolbarButton>(base::BindRepeating(
+        [](BrowserWindowInterface* browser) {
+          if (auto* controller =
+                  tabs::VerticalTabStripStateController::From(browser)) {
+            controller->RequestCollapse(false);
+          }
+        },
+        base::Unretained(browser_.get())));
+    toggle->SetVectorIcon(kDockToLeftIcon);
+    toggle->SetTooltipText(u"Show sidebar");
+    toggle->GetViewAccessibility().SetName(u"Show sidebar");
+    space_sidebar_toggle_ = AddChildView(std::move(toggle));
+  }
   if (!features::IsWebUIBackForwardButtonEnabled()) {
     back_ = AddChildView(std::make_unique<BackForwardButton>(
         BackForwardButton::Direction::kBack,
@@ -630,6 +650,16 @@ void ToolbarView::Init() {
     app_menu_button_ = AddChildView(std::move(app_menu_button));
   }
 
+  if (space_layout) {
+    auto spaces = std::make_unique<ToolbarButton>(base::BindRepeating(
+        [](BrowserView* view) { view->ToggleSpacesOverview(); },
+        base::Unretained(browser_view_.get())));
+    spaces->SetVectorIcon(kGridViewIcon);
+    spaces->SetTooltipText(u"Spaces");
+    spaces->GetViewAccessibility().SetName(u"Spaces");
+    spaces_button_ = AddChildView(std::move(spaces));
+  }
+
   if (base::FeatureList::IsEnabled(contextual_tasks::kContextualTasks) &&
       contextual_tasks::GetExpandButtonOption() ==
           contextual_tasks::ExpandButtonOption::kToolbarCloseButton) {
@@ -667,6 +697,15 @@ void ToolbarView::Init() {
 
   auto* vertical_tab_strip_state_controller =
       tabs::VerticalTabStripStateController::From(browser_view_->browser());
+  if (vertical_tab_strip_state_controller && space_sidebar_toggle_) {
+    space_collapse_subscription_ =
+        vertical_tab_strip_state_controller->RegisterOnCollapseChanged(
+            base::IgnoreArgs<tabs::VerticalTabStripCollapseState>(
+                base::BindRepeating(
+                    &ToolbarView::UpdateSpaceSidebarToggleVisibility,
+                    base::Unretained(this))));
+    UpdateSpaceSidebarToggleVisibility();
+  }
   if (vertical_tab_strip_state_controller) {
     vertical_tab_subscription_ =
         vertical_tab_strip_state_controller->RegisterOnModeChanged(
@@ -1634,6 +1673,14 @@ void ToolbarView::RequestFocus() {
   if (toolbar_webview_) {
     toolbar_webview_->AdjustForPaneFocus();
   }
+}
+
+void ToolbarView::UpdateSpaceSidebarToggleVisibility() {
+  if (!space_sidebar_toggle_) {
+    return;
+  }
+  auto* controller = tabs::VerticalTabStripStateController::From(browser_);
+  space_sidebar_toggle_->SetVisible(controller && controller->IsCollapsed());
 }
 
 void ToolbarView::InitLayout() {

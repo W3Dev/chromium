@@ -48,6 +48,12 @@ class VerticalTabStripStateControllerImpl
   bool ShouldDisplayVerticalTabs() const override;
   void SetVerticalTabsEnabled(bool enabled) override;
 
+  // Cloud Chromium Space layout: keeps vertical tabs on for this window
+  // regardless of the profile's tab-strip preference, ignores mode switches,
+  // and disables expand-on-hover (a collapsed Space sidebar is fully hidden).
+  void ForceVerticalTabsForSpaceLayout() override;
+  bool IsSpaceLayout() const override;
+
   std::unique_ptr<ScopedEnableStateLock> GetEnableStateLock() override;
 
   bool IsCollapsed() const override;
@@ -126,6 +132,7 @@ class VerticalTabStripStateControllerImpl
   base::CallbackListSubscription did_become_active_subscription_;
 
   bool is_vertical_tabs_enabled_ = false;
+  bool space_layout_ = false;
   int enable_state_lock_count_ = 0;
 
   bool is_expand_on_hover_enabled_ = false;

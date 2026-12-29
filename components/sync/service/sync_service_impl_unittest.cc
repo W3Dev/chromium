@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <map>
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -60,7 +61,10 @@
 #include "components/sync/test/sync_service_impl_bundle.h"
 #include "components/sync_preferences/testing_pref_service_syncable.h"
 #include "components/trusted_vault/test/fake_trusted_vault_client.h"
+#include "components/signin/public/identity_manager/access_token_info.h"
+#include "components/sync/service/sync_custom_account_source.h"
 #include "google_apis/gaia/gaia_id.h"
+#include "google_apis/gaia/google_service_auth_error.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
@@ -90,6 +94,42 @@ namespace syncer {
 namespace {
 
 constexpr char kTestUser[] = "test_user@gmail.com";
+
+// CloudChromium: a custom account source stands for a CloudChromium account,
+// which syncs to its own server and never to Google.
+class FakeCloudAccountSource : public SyncCustomAccountSource {
+ public:
+  std::optional<CoreAccountInfo> GetAccount() const override { return account_; }
+  bool IsLoaded() const override { return true; }
+  void FetchAccessToken(TokenCallback callback) override {
+    std::move(callback).Run(
+        GoogleServiceAuthError::AuthErrorNone(),
+        signin::AccessTokenInfo("cloud-token", base::Time::Now() + base::Hours(1),
+                                ""));
+  }
+  void SetAccountChangedCallback(base::RepeatingClosure callback) override {
+    changed_ = std::move(callback);
+  }
+  std::string GetProfileSyncId(bool create) override {
+    return "0b6f7c1e-8f3a-4a7e-9a52-3c1d2b4e5f60";
+  }
+
+  void SignIn() {
+    account_ = CoreAccountInfo();
+    account_->gaia = GaiaId("cloud-subject");
+    account_->account_id = CoreAccountId::FromGaiaId(account_->gaia);
+    account_->email = "ada@example.test";
+    changed_.Run();
+  }
+  void SignOut() {
+    account_.reset();
+    changed_.Run();
+  }
+
+ private:
+  std::optional<CoreAccountInfo> account_;
+  base::RepeatingClosure changed_;
+};
 
 // Construction parameters for FakeDataTypeController.
 struct FakeControllerInitParams {
@@ -210,6 +250,26 @@ class SyncServiceImplTest : public ::testing::Test {
             std::move(sync_client)));
     service_->Initialize(CreateAndRegisterFakeControllers(
         std::move(registered_types_controller_params)));
+  }
+
+  // Returns the source, which the service owns.
+  FakeCloudAccountSource* InitializeServiceWithCloudAccount(
+      std::vector<FakeControllerInitParams> registered_types_controller_params) {
+    DCHECK(!service_);
+    std::unique_ptr<SyncClientMock> sync_client =
+        sync_service_impl_bundle_.CreateSyncClientMock();
+    sync_client_ = sync_client.get();
+    ON_CALL(*sync_client, GetIdentityManager)
+        .WillByDefault(Return(identity_manager()));
+    SyncServiceImpl::InitParams init_params =
+        sync_service_impl_bundle_.CreateBasicInitParams(std::move(sync_client));
+    auto source = std::make_unique<FakeCloudAccountSource>();
+    FakeCloudAccountSource* raw_source = source.get();
+    init_params.custom_account_source = std::move(source);
+    service_ = std::make_unique<SyncServiceImpl>(std::move(init_params));
+    service_->Initialize(CreateAndRegisterFakeControllers(
+        std::move(registered_types_controller_params)));
+    return raw_source;
   }
 
   void InitializeServiceWithLocalSyncBackend() {
@@ -2132,6 +2192,52 @@ TEST_F(SyncServiceImplTest,
   InitializeServiceWithLocalSyncBackend();
   EXPECT_CALL(*sync_invalidations_service(), StartListening()).Times(0);
   base::RunLoop().RunUntilIdle();
+}
+
+// CloudChromium: with a CloudChromium account there is no Google FCM, so none of
+// the invalidation entry points may run, whatever the sync service goes
+// through. Strict expectations are set before the service exists.
+TEST_F(SyncServiceImplTest, CloudAccountNeverTouchesInvalidations) {
+  EXPECT_CALL(*sync_invalidations_service(), StartListening()).Times(0);
+  EXPECT_CALL(*sync_invalidations_service(), StopListening()).Times(0);
+  EXPECT_CALL(*sync_invalidations_service(), StopListeningPermanently())
+      .Times(0);
+  EXPECT_CALL(*sync_invalidations_service(),
+              SetCommittedAdditionalInterestedDataTypesCallback(_))
+      .Times(0);
+
+  std::vector<FakeControllerInitParams> params;
+  params.emplace_back(BOOKMARKS, /*enable_transport_mode=*/true);
+  params.emplace_back(DEVICE_INFO, /*enable_transport_mode=*/true);
+  FakeCloudAccountSource* source =
+      InitializeServiceWithCloudAccount(std::move(params));
+  base::RunLoop().RunUntilIdle();
+
+  // Sign in: the engine starts (the transport reaches ACTIVE), and listening
+  // for invalidations never starts.
+  source->SignIn();
+  RunUntilSyncTransportState(SyncService::TransportState::ACTIVE);
+  EXPECT_FALSE(service()->UploadsToGoogle());
+  ASSERT_NE(nullptr, engine());
+  base::RunLoop().RunUntilIdle();
+
+  // Sign out clears the data (a permanent stop for Google accounts).
+  source->SignOut();
+  base::RunLoop().RunUntilIdle();
+  EXPECT_EQ(SyncService::TransportState::DISABLED,
+            service()->GetTransportState());
+
+  // Signing in again and a browser shutdown (a plain stop for Google
+  // accounts) do not touch them either.
+  source->SignIn();
+  RunUntilSyncTransportState(SyncService::TransportState::ACTIVE);
+  ShutdownAndReleaseService();
+}
+
+TEST_F(SyncServiceImplTest, GoogleAccountUploadsToGoogle) {
+  SignInWithoutSyncConsent();
+  InitializeService();
+  EXPECT_TRUE(service()->UploadsToGoogle());
 }
 
 TEST_F(SyncServiceImplTest,

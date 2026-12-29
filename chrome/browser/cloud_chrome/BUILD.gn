@@ -1,0 +1,1248 @@
+# Copyright 2026 The Cloud Chromium Authors
+# Use of this source code is governed by a BSD-style license that can be
+# found in the LICENSE file.
+
+import("//testing/test.gni")
+
+source_set("space_control_lease") {
+  sources = [
+    "spaces/space_control_lease.cc",
+    "spaces/space_control_lease.h",
+  ]
+  public_deps = [ "//base" ]
+}
+
+source_set("cloud_browsing") {
+  sources = [
+    "cloud_browsing.cc",
+    "cloud_browsing.h",
+  ]
+  deps = [
+    "//base",
+    "//chrome/browser/profiles:profile",
+    "//chrome/common:constants",
+    "//chrome/common:non_code_constants",
+    "//components/prefs",
+  ]
+}
+
+# The first-run landing page: a single URL constant, the test override switch
+# and the first-run gate. Opened by the startup tab machinery on the first
+# launch of a user data dir.
+source_set("first_run_landing") {
+  sources = [
+    "first_run_landing.cc",
+    "first_run_landing.h",
+  ]
+  public_deps = [ "//url" ]
+  deps = [
+    "//base",
+    "//chrome/browser:browser_process",
+    "//chrome/common:non_code_constants",
+    "//components/prefs",
+  ]
+}
+
+# The onboarding window as the code behind the page sees it.
+source_set("onboarding_host") {
+  sources = [
+    "onboarding/onboarding_host.cc",
+    "onboarding/onboarding_host.h",
+  ]
+}
+
+# The browser actions behind chrome://cloud-chrome-onboarding.
+source_set("onboarding_actions") {
+  sources = [
+    "onboarding/onboarding_actions.cc",
+    "onboarding/onboarding_actions.h",
+    "onboarding/onboarding_actions_impl.cc",
+    "onboarding/onboarding_actions_impl.h",
+    "onboarding/profile_choices.cc",
+    "onboarding/profile_choices.h",
+    "onboarding/space_setup.cc",
+    "onboarding/space_setup.h",
+  ]
+  public_deps = [
+    ":account",
+    "//base",
+    "//chrome/browser:shell_integration",
+    "//chrome/browser/ui/webui/cloud_chrome_onboarding:mojo_bindings",
+    "//components/sync/service",
+    "//ui/shell_dialogs",
+  ]
+  deps = [
+    ":analytics",
+    ":cloud_browsing",
+    ":onboarding_host",
+    ":spaces",
+    "//chrome/browser:browser_process",
+    "//chrome/browser:global_features",
+    "//chrome/browser/default_browser",
+    "//chrome/browser/prefs",
+    "//chrome/browser/profiles:profile",
+    "//chrome/browser/profiles:profile_manager",
+    "//chrome/browser/profiles/keep_alive",
+    "//chrome/browser/sync",
+    "//chrome/browser/themes",
+    "//chrome/browser/ui/select_file_policy",
+    "//chrome/browser/ui/browser_window",
+    "//chrome/browser/ui/tabs:tab_strip",
+    "//chrome/common:constants",
+    "//chrome/common:non_code_constants",
+    "//components/prefs",
+    "//components/signin/public/identity_manager",
+    "//components/sync/base",
+    "//components/user_data_importer/common",
+    "//content/public/browser",
+    "//skia",
+    "//ui/base",
+    "//url",
+  ]
+}
+
+source_set("identity") {
+  sources = [
+    "identity/login_callback.cc",
+    "identity/login_callback.h",
+  ]
+  public_deps = [ "//base" ]
+  deps = [ "//url" ]
+}
+
+# The browser-wide CloudChromium account: PKCE loopback sign-in, an encrypted
+# session in Local State and linking of this install to the account.
+source_set("account") {
+  sources = [
+    "account/cloud_account_service.cc",
+    "account/cloud_account_service.h",
+    "account/loopback_callback_server.cc",
+    "account/loopback_callback_server.h",
+  ]
+  public_deps = [
+    ":identity",
+    ":launcher",
+    "//base",
+    "//url",
+  ]
+  deps = [
+    "//chrome/browser:browser_process",
+    "//chrome/browser:global_features",
+    "//components/os_crypt/async/browser",
+    "//components/os_crypt/async/common",
+    "//components/prefs",
+    "//net",
+    "//services/network/public/cpp",
+    "//services/network/public/mojom",
+  ]
+}
+
+# What syncs between installs and how: the filters, limits and change
+# detection for local Spaces' tabs and for the profile list (pure; no browser).
+source_set("tab_sync_model") {
+  sources = [
+    "sync/cloud_tab_sync_model.cc",
+    "sync/cloud_tab_sync_model.h",
+  ]
+  public_deps = [
+    "//base",
+    "//url",
+  ]
+}
+
+# Uploads the local Spaces' tabs and the profile list to the CloudChromium
+# account and reads the other devices' tabs (design 04-account-sync, D and E).
+source_set("tab_sync") {
+  sources = [
+    "sync/cloud_sync_account_source.cc",
+    "sync/cloud_sync_account_source.h",
+    "sync/cloud_tab_sync_service.cc",
+    "sync/cloud_tab_sync_service.h",
+  ]
+  public_deps = [
+    ":analytics_events",
+    ":account",
+    ":tab_sync_model",
+    "//base",
+    "//components/signin/public/identity_manager",
+    "//components/sync/service",
+    "//google_apis",
+    "//url",
+  ]
+  deps = [
+    "//chrome/browser/profiles:profile_util",
+    ":agent_secret_list",
+    ":launcher",
+    ":spaces",
+    "//chrome/browser:browser_process",
+    "//chrome/browser:global_features",
+    "//chrome/browser/profiles:profile",
+    "//chrome/browser/profiles:profile_manager",
+    "//chrome/browser/tab_list",
+    "//chrome/browser/ui/browser_window",
+    "//chrome/common:constants",
+    "//components/prefs",
+    "//components/tabs:public",
+    "//content/public/browser",
+    "//net",
+    "//services/network/public/cpp",
+    "//services/network/public/mojom",
+    "//ui/base",
+  ]
+}
+
+# What the person sees while an agent works in a Space (the control view, its
+# presentation, the cursor and window reports) and the client that follows the
+# control plane's view and sends Take over, Hand back and Stop. No views, no
+# browser: the views are in //chrome/browser/ui/views/cloud_chrome.
+source_set("agent_control") {
+  sources = [
+    "agent_control/agent_control_client.cc",
+    "agent_control/agent_control_client.h",
+    "agent_control/agent_control_service.cc",
+    "agent_control/agent_control_service.h",
+    "agent_control/agent_control_session.cc",
+    "agent_control/agent_control_session.h",
+    "agent_control/agent_notices.cc",
+    "agent_control/agent_notices.h",
+    "agent_control/control_presentation.cc",
+    "agent_control/control_presentation.h",
+    "agent_control/control_view.cc",
+    "agent_control/control_view.h",
+    "agent_control/control_view_tracker.cc",
+    "agent_control/control_view_tracker.h",
+  ]
+  public_deps = [
+    ":analytics_events",
+    "//base",
+    "//url",
+  ]
+  deps = [
+    "//net",
+    "//services/network/public/cpp",
+    "//services/network/public/mojom",
+  ]
+}
+
+# Opt-in usage statistics. The allowlist (generated from
+# packages/launcher/src/analytics-allowlist.ts) and the one place the rest of
+# the browser says that something happened. Nothing here can carry text.
+source_set("analytics_events") {
+  sources = [
+    "analytics/analytics_allowlist.cc",
+    "analytics/analytics_allowlist.h",
+    "analytics/analytics_recorder.cc",
+    "analytics/analytics_recorder.h",
+  ]
+  public_deps = [ "//base" ]
+}
+
+# The answer and id (Local State), the checks that keep sandboxes and test runs
+# out, the batch builder and the sender that talks to the launcher only. No
+# browser, no UI: unit tests link only this.
+source_set("analytics_core") {
+  sources = [
+    "analytics/analytics_batch.cc",
+    "analytics/analytics_batch.h",
+    "analytics/analytics_consent.cc",
+    "analytics/analytics_consent.h",
+    "analytics/analytics_eligibility.cc",
+    "analytics/analytics_eligibility.h",
+    "analytics/analytics_sender.cc",
+    "analytics/analytics_sender.h",
+    "analytics/analytics_service.cc",
+    "analytics/analytics_service.h",
+  ]
+  public_deps = [
+    ":analytics_events",
+    "//base",
+    "//components/prefs",
+    "//url",
+  ]
+  deps = [
+    "//net",
+    "//services/network/public/cpp",
+    "//services/network/public/mojom",
+  ]
+}
+
+# The service as the browser process runs it (Local State, the system network
+# context, the launcher's origin, the version).
+source_set("analytics") {
+  sources = [
+    "analytics/analytics_browser.cc",
+    "analytics/analytics_browser.h",
+    "analytics/analytics_crash_observer.cc",
+    "analytics/analytics_crash_observer.h",
+  ]
+  public_deps = [
+    ":analytics_core",
+    "//base",
+  ]
+  deps = [
+    ":launcher",
+    "//chrome/browser:browser_process",
+    "//chrome/browser:global_features",
+    "//components/prefs",
+    "//components/version_info",
+    "//content/public/browser",
+  ]
+}
+
+source_set("automation") {
+  sources = [
+    "automation/action_router.cc",
+    "automation/action_router.h",
+    "automation/ax_action_executor.cc",
+    "automation/ax_action_executor.h",
+    "automation/command_dispatcher.cc",
+    "automation/command_dispatcher.h",
+    "automation/devtools_action_executor.cc",
+    "automation/devtools_action_executor.h",
+    "automation/devtools_client_adapter.cc",
+    "automation/devtools_client_adapter.h",
+    "automation/native_page_runtime.cc",
+    "automation/native_page_runtime.h",
+    "automation/ref_lifecycle_observer.cc",
+    "automation/ref_lifecycle_observer.h",
+    "automation/ref_registry.cc",
+    "automation/ref_registry.h",
+    "automation/snapshot_capture.cc",
+    "automation/snapshot_capture.h",
+    "automation/selector_resolver.cc",
+    "automation/selector_resolver.h",
+    "automation/snapshot_builder.cc",
+    "automation/snapshot_builder.h",
+  ]
+  public_deps = [
+    ":space_control_lease",
+    ":spaces",
+    "//base",
+    "//chrome/browser/ui/browser_window",
+    "//chrome/browser/ui/tabs:tab_strip",
+    "//components/viz/common",
+    "//content/public/browser",
+    "//skia",
+    "//ui/accessibility",
+  ]
+}
+
+# Pure command bar model: item model, lease policy, providers and service. It
+# reads and acts only through CommandBarEnvironment, so it has no dependency on
+# views, WebUI or the browser window and is unit testable with fakes.
+source_set("command_bar") {
+  sources = [
+    "command_bar/all_spaces_tab_provider.cc",
+    "command_bar/all_spaces_tab_provider.h",
+    "command_bar/cloud_tab_provider.cc",
+    "command_bar/cloud_tab_provider.h",
+    "command_bar/command_bar_cloud_tabs.cc",
+    "command_bar/command_bar_cloud_tabs.h",
+    "command_bar/command_bar_entry_policy.cc",
+    "command_bar/command_bar_entry_policy.h",
+    "command_bar/command_bar_environment.h",
+    "command_bar/command_bar_features.cc",
+    "command_bar/command_bar_features.h",
+    "command_bar/command_bar_host_interface.h",
+    "command_bar/command_bar_item.cc",
+    "command_bar/command_bar_item.h",
+    "command_bar/command_bar_lease_policy.cc",
+    "command_bar/command_bar_lease_policy.h",
+    "command_bar/command_bar_matching.cc",
+    "command_bar/command_bar_matching.h",
+    "command_bar/command_bar_move.cc",
+    "command_bar/command_bar_move.h",
+    "command_bar/command_bar_provider.h",
+    "command_bar/command_bar_service.cc",
+    "command_bar/command_bar_service.h",
+    "command_bar/command_bar_suggestion_source.h",
+    "command_bar/command_bar_suggestions.cc",
+    "command_bar/command_bar_suggestions.h",
+    "command_bar/local_tab_provider.cc",
+    "command_bar/local_tab_provider.h",
+    "command_bar/move_tab_provider.cc",
+    "command_bar/move_tab_provider.h",
+    "command_bar/remote_device_tab_provider.cc",
+    "command_bar/remote_device_tab_provider.h",
+    "command_bar/space_action_provider.cc",
+    "command_bar/space_action_provider.h",
+  ]
+  public_deps = [
+    ":analytics_events",
+    ":space_control_lease",
+    "//base",
+    "//url",
+  ]
+}
+
+# The part of the autocomplete bridge that is plain data: the provider allowlist
+# and the match-to-suggestion mapping. Split out of :command_bar_spaces so a
+# unit test can pin both without linking the browser.
+source_set("command_bar_autocomplete") {
+  sources = [
+    "command_bar/autocomplete_suggestion_mapping.cc",
+    "command_bar/autocomplete_suggestion_mapping.h",
+  ]
+  public_deps = [
+    ":command_bar",
+    "//base",
+  ]
+  deps = [ "//components/omnibox/browser" ]
+}
+
+# Production CommandBarEnvironment backed by SpaceBrowserService and the
+# SpaceRegistry bindings (canonical window plus same-profile child windows).
+source_set("command_bar_spaces") {
+  sources = [
+    "command_bar/autocomplete_suggestion_source.cc",
+    "command_bar/autocomplete_suggestion_source.h",
+    "command_bar/command_bar_entry.cc",
+    "command_bar/command_bar_entry.h",
+    "command_bar/space_command_bar_environment.cc",
+    "command_bar/space_command_bar_environment.h",
+  ]
+  public_deps = [
+    ":command_bar",
+    ":command_bar_autocomplete",
+    "//base",
+  ]
+  deps = [
+    ":cloud_browsing",
+    ":space_control_lease",
+    ":spaces",
+    ":tab_sync",
+    "//chrome/browser/autocomplete",
+    "//chrome/browser/profiles:profile",
+    "//chrome/browser/tab_list",
+    "//chrome/browser/ui/browser_window",
+    "//chrome/browser/ui/navigator",
+    "//chrome/browser/ui/window_feature_controller",
+    "//components/omnibox/browser",
+    "//components/tabs:public",
+    "//third_party/metrics_proto",
+    "//ui/base",
+    "//url",
+  ]
+}
+
+source_set("spaces") {
+  sources = [
+    "spaces/space_browser_controller.cc",
+    "spaces/space_browser_controller.h",
+    "spaces/space_browser_service.cc",
+    "spaces/space_browser_service.h",
+    "spaces/space_profile_manager.cc",
+    "spaces/space_profile_manager.h",
+    "spaces/space_input_gate.cc",
+    "spaces/space_input_gate.h",
+    "spaces/space_registry.cc",
+    "spaces/space_registry.h",
+    "spaces/space_sidebar_controller.cc",
+    "spaces/space_sidebar_controller.h",
+    "spaces/space_window_switcher.cc",
+    "spaces/space_window_switcher.h",
+  ]
+
+  public_deps = [
+    ":analytics_events",
+    ":agent_control",
+    ":space_control_lease",
+    "//base",
+    "//chrome/browser/profiles:profile_manager",
+    "//chrome/browser/ui/browser_window",
+    "//chrome/browser/ui/browser_window:create_browser_window",
+    "//chrome/common:constants",
+    "//components/prefs:prefs",
+  ]
+  deps = [
+    ":agent_secret_list",
+    ":cloud_browsing",
+    "//chrome/browser:browser_process",
+    "//chrome/browser:global_features",
+    "//chrome/browser/lifetime",
+    "//chrome/browser/profiles:profile",
+    "//chrome/browser/profiles/keep_alive",
+    "//components/os_crypt/async/browser",
+    "//components/os_crypt/async/common",
+    "//chrome/browser/sessions",
+    "//chrome/browser/ui:browser_init_state",
+    "//ui/base",
+    "//ui/gfx",
+    "//chrome/browser/tab_list",
+    "//chrome/browser/ui/thumbnails",
+    "//components/tabs:public",
+    "//content/public/browser",
+    "//crypto",
+  ]
+
+  if (is_linux) {
+    sources += [
+      "spaces/space_input_event_handler.cc",
+      "spaces/space_input_event_handler.h",
+    ]
+    deps += [
+      "//components/tabs:public",
+      "//content/public/browser",
+      "//ui/aura",
+      "//ui/base",
+      "//ui/events",
+    ]
+  }
+
+  if (is_mac) {
+    sources += [
+      "spaces/space_input_event_handler_mac.h",
+      "spaces/space_input_event_handler_mac.mm",
+    ]
+    deps += [
+      "//components/tabs:public",
+      "//content/public/browser",
+      "//ui/base",
+      "//ui/events",
+      "//ui/views",
+    ]
+  }
+}
+
+# The chrome://cloud-chrome-status checklist. The model is pure (a unit test
+# pins the pass/fail/unknown mapping); the provider reads only existing native
+# state and never invents data for rows the build does not track.
+# Release identity, tag order and signed update manifests (pure; no browser).
+# The wire side of the local agent connection: a Unix socket only the same user
+# can reach, its HTTP rules and its JSON. Empty on Windows.
+source_set("local_agent_transport") {
+  sources = []
+  public_deps = [
+    ":agent_control",
+    "//base",
+    "//chrome/common:mojo_bindings",
+    "//net",
+    "//url",
+  ]
+  deps = [
+    "//base:i18n",
+    "//crypto",
+  ]
+  if (is_linux || is_mac) {
+    sources += [
+      "local_agent/local_agent_protocol.cc",
+      "local_agent/local_agent_protocol.h",
+      "local_agent/local_agent_server.cc",
+      "local_agent/local_agent_server.h",
+      "local_agent/local_agent_socket_path.cc",
+      "local_agent/local_agent_socket_path.h",
+      "local_agent/local_agent_url_policy.cc",
+      "local_agent/local_agent_url_policy.h",
+    ]
+  }
+}
+
+# What must not leave for an agent, and what the browser records nowhere. The
+# history, saved sessions and synced tabs ask it, so it links little.
+source_set("agent_secret_list") {
+  sources = [
+    "local_agent/agent_secrets.cc",
+    "local_agent/agent_secrets.h",
+  ]
+  public_deps = [
+    "//base",
+    "//url",
+  ]
+  deps = [
+    "//content/public/browser",
+    "//net",
+  ]
+  if (is_linux || is_mac) {
+    deps += [ "//third_party/crashpad/crashpad/client" ]
+  }
+}
+
+# The local agent connection: programs of the same user drive an agent Space of
+# the running browser. Empty on Windows.
+source_set("local_agent") {
+  sources = []
+  public_deps = [
+    "//components/affiliations/core/browser:match_type",
+    "//components/password_manager/core/browser:password_string",
+    ":agent_secret_list",
+    ":automation",
+    ":local_agent_transport",
+    "//chrome/common:mojo_bindings",
+    ":spaces",
+    "//base",
+    "//chrome/browser/ui/browser_window",
+    "//components/prefs",
+  ]
+  deps = [
+    ":cloud_browsing",
+    "//chrome/browser/history",
+    "//chrome/browser/password_manager",
+    "//chrome/browser/ssl",
+    "//components/device_reauth",
+    "//components/history/core/browser",
+    "//components/javascript_dialogs",
+    "//components/password_manager/core/browser",
+    "//components/password_manager/core/browser/password_store:password_store_impl",
+    "//components/password_manager/core/browser/password_store:password_store_interface",
+    "//components/security_state/core",
+    "//components/url_formatter",
+    "//chrome/browser:browser_process",
+    "//chrome/browser:global_features",
+    "//chrome/browser/lifetime",
+    "//chrome/browser/profiles:profile",
+    "//chrome/browser/profiles:profile_manager",
+    "//chrome/browser/profiles/keep_alive",
+    "//chrome/browser/tab_list",
+    "//chrome/browser/ui/browser_window:create_browser_window",
+    "//chrome/browser/ui/tabs:tab_strip",
+    "//chrome/common:constants",
+    "//chrome/common:non_code_constants",
+    "//third_party/blink/public/common",
+    "//components/policy/core/common:common_constants",
+    "//components/tabs:public",
+    "//components/version_info",
+    "//content/public/browser",
+    "//crypto",
+    "//net",
+    "//ui/accessibility",
+    "//ui/base",
+    "//ui/gfx/geometry",
+    "//url",
+  ]
+  if (is_linux || is_mac) {
+    sources += [
+      "local_agent/agent_dialogs.cc",
+      "local_agent/agent_dialogs.h",
+      "local_agent/agent_page.cc",
+      "local_agent/agent_page.h",
+      "local_agent/agent_logins.cc",
+      "local_agent/agent_logins.h",
+      "local_agent/agent_secret_store.cc",
+      "local_agent/agent_secret_store.h",
+      "local_agent/agent_sign_in.cc",
+      "local_agent/agent_sign_in.h",
+      "local_agent/agent_space_watcher.cc",
+      "local_agent/agent_space_watcher.h",
+      "local_agent/local_agent_control_backend.cc",
+      "local_agent/local_agent_control_backend.h",
+      "local_agent/local_agent_profile.cc",
+      "local_agent/local_agent_profile.h",
+      "local_agent/local_agent_service.cc",
+      "local_agent/local_agent_service.h",
+    ]
+    deps += [
+      ":cloud_tabs",
+      "//components/performance_manager",
+    ]
+  }
+}
+
+source_set("update_manifest") {
+  sources = [
+    "update/update_manifest.cc",
+    "update/update_manifest.h",
+    "update/update_public_key.h",
+  ]
+  public_deps = [ "//base" ]
+  deps = [ "//third_party/boringssl" ]
+}
+
+# Registers this install with the launcher and gets its cloud sandbox (D6).
+source_set("launcher") {
+  sources = [
+    "launcher/cloud_launcher_client.cc",
+    "launcher/cloud_launcher_client.h",
+  ]
+  public_deps = [
+    ":analytics_events",
+    "//base",
+    "//url",
+  ]
+  deps = [
+    "//chrome/browser:browser_process",
+    "//chrome/browser:global_features",
+    "//components/os_crypt/async/browser",
+    "//components/os_crypt/async/common",
+    "//components/prefs",
+    "//content/public/browser",
+    "//net",
+    "//services/network/public/cpp",
+    "//services/network/public/mojom",
+  ]
+}
+
+# The person's own computers: the wire format, the list, pairing, signing in
+# and the picture socket. Never depends on :launcher: nothing on this path may
+# call our service.
+source_set("machines") {
+  sources = [
+    "machines/credential_source.cc",
+    "machines/credential_source.h",
+    "machines/machine_key_verifier.cc",
+    "machines/machine_key_verifier.h",
+    "machines/machine_network.cc",
+    "machines/machine_network.h",
+    "machines/machine_pairing.cc",
+    "machines/machine_pairing.h",
+    "machines/machine_registry.cc",
+    "machines/machine_registry.h",
+    "machines/machine_viewer_socket.cc",
+    "machines/machine_viewer_socket.h",
+    "machines/machine_wire.cc",
+    "machines/machine_wire.h",
+    "machines/paired_credentials.cc",
+    "machines/paired_credentials.h",
+  ]
+  if (is_linux) {
+    sources += [
+      "machines/machine_host.cc",
+      "machines/machine_host.h",
+    ]
+  }
+  public_deps = [
+    "//base",
+    "//crypto",
+    "//mojo/public/cpp/bindings",
+    "//mojo/public/cpp/system",
+    "//services/network/public/mojom",
+    "//url",
+  ]
+  deps = [
+    "//chrome/browser:browser_process",
+    "//chrome/browser:global_features",
+    "//components/network_session_configurator/common",
+    "//components/os_crypt/async/browser",
+    "//components/os_crypt/async/common",
+    "//components/prefs",
+    "//content/public/browser",
+    "//net",
+    "//services/network/public/cpp",
+    "//third_party/re2",
+  ]
+}
+
+# Only test code can make 127.0.0.1 an address a machine may have.
+source_set("machines_test_support") {
+  testonly = true
+  sources = [
+    "machines/fake_machine_transport_for_testing.cc",
+    "machines/fake_machine_transport_for_testing.h",
+    "machines/scoped_loopback_machines_for_testing.cc",
+    "machines/scoped_loopback_machines_for_testing.h",
+  ]
+  public_deps = [ ":machines" ]
+  deps = [
+    "//base",
+    "//services/network/public/cpp",
+  ]
+}
+
+# A tab moved to the cloud: the browser-wide session with the worker, the
+# per-profile moves and the per-tab presentation.
+source_set("cloud_tabs") {
+  sources = [
+    "cloud_tabs/cloud_session.cc",
+    "cloud_tabs/cloud_session.h",
+    "cloud_tabs/cloud_sessions.cc",
+    "cloud_tabs/cloud_sessions.h",
+    "cloud_tabs/launcher_credentials.cc",
+    "cloud_tabs/launcher_credentials.h",
+    "cloud_tabs/cloud_tab_helper.cc",
+    "cloud_tabs/cloud_tab_helper.h",
+    "cloud_tabs/cloud_tab_menu.cc",
+    "cloud_tabs/cloud_tab_menu.h",
+    "cloud_tabs/cloud_tab_navigation_throttle.cc",
+    "cloud_tabs/cloud_tab_navigation_throttle.h",
+    "cloud_tabs/cloud_tab_service.cc",
+    "cloud_tabs/cloud_tab_service.h",
+    "cloud_tabs/cloud_tab_service_factory.cc",
+    "cloud_tabs/cloud_tab_service_factory.h",
+    "cloud_tabs/cloud_tab_targets.cc",
+    "cloud_tabs/cloud_tab_targets.h",
+  ]
+  public_deps = [
+    ":account",
+    ":cloud_tab_history",
+    ":cloud_tab_input_queue",
+    ":machines",
+    "//base",
+    "//chrome/browser/ui/webui/cloud_tab:mojo_bindings",
+    "//components/keyed_service/core",
+    "//content/public/browser",
+    "//mojo/public/cpp/bindings",
+    "//url",
+  ]
+  deps = [
+    ":cloud_browsing",
+    ":launcher",
+    "//chrome/browser:browser_process",
+    "//chrome/app:generated_resources",
+    "//chrome/browser:global_features",
+    "//chrome/browser/lifetime",
+    "//chrome/common:constants",
+    "//components/performance_manager",
+    "//components/prefs",
+    "//third_party/blink/public/mojom:mojom_platform",
+    "//skia",
+    "//ui/base",
+    "//ui/base/clipboard",
+    "//ui/menus",
+    "//chrome/browser/profiles",
+    "//chrome/browser/profiles:profile_util",
+    "//chrome/browser/ui/profiles",
+    "//net",
+    "//services/network/public/cpp",
+    "//services/network/public/mojom",
+    "//ui/gfx/geometry",
+  ]
+}
+
+source_set("cloud_tab_input_queue") {
+  sources = [
+    "cloud_tabs/cloud_tab_input_queue.cc",
+    "cloud_tabs/cloud_tab_input_queue.h",
+  ]
+  public_deps = [ "//base" ]
+}
+
+source_set("cloud_tab_history") {
+  sources = [
+    "cloud_tabs/cloud_tab_history.cc",
+    "cloud_tabs/cloud_tab_history.h",
+  ]
+  public_deps = [
+    "//base",
+    "//url",
+  ]
+}
+
+# Checks GitHub Releases for a newer CloudChromium (browser process).
+source_set("update") {
+  sources = [
+    "update/cloud_update_service.cc",
+    "update/cloud_update_service.h",
+  ]
+  public_deps = [
+    ":analytics_events",
+    ":update_manifest",
+    "//base",
+    "//url",
+  ]
+  deps = [
+    "//chrome/browser:browser_process",
+    "//chrome/browser:global_features",
+    "//components/prefs",
+    "//net",
+    "//services/network/public/cpp",
+  ]
+}
+
+source_set("cloud_status_model") {
+  sources = [
+    "status/cloud_status_model.cc",
+    "status/cloud_status_model.h",
+  ]
+  public_deps = [
+    "//base",
+    "//url",
+  ]
+}
+
+source_set("cloud_status") {
+  sources = [
+    "status/cloud_status_provider.cc",
+    "status/cloud_status_provider.h",
+  ]
+  public_deps = [
+    ":cloud_browsing",
+    ":cloud_status_model",
+    ":space_control_lease",
+  ]
+  deps = [
+    ":account",
+    ":cloud_tabs",
+    ":launcher",
+    ":machines",
+    ":spaces",
+    "//base",
+    "//chrome/browser:browser_process",
+    "//chrome/browser:global_features",
+    "//chrome/browser/profiles:profile",
+    "//chrome/browser/ui/browser_window",
+    "//url",
+  ]
+}
+
+if (!is_android) {
+  test("cloud_chrome_unit_tests") {
+    sources = [
+      "automation/action_router_unittest.cc",
+      "command_bar/all_spaces_tab_provider_unittest.cc",
+      "command_bar/autocomplete_suggestion_mapping_unittest.cc",
+      "command_bar/cloud_tab_provider_unittest.cc",
+      "command_bar/command_bar_all_spaces_unittest.cc",
+      "command_bar/command_bar_cloud_tabs_unittest.cc",
+      "command_bar/command_bar_entry_policy_unittest.cc",
+      "command_bar/command_bar_lease_policy_unittest.cc",
+      "command_bar/command_bar_service_unittest.cc",
+      "command_bar/command_bar_suggestions_unittest.cc",
+      "command_bar/fake_command_bar_environment.cc",
+      "command_bar/fake_command_bar_environment.h",
+      "command_bar/local_tab_provider_unittest.cc",
+      "command_bar/move_tab_unittest.cc",
+      "command_bar/remote_device_tab_unittest.cc",
+      "command_bar/space_action_provider_unittest.cc",
+      "identity/login_callback_unittest.cc",
+      "sync/cloud_sync_account_source_unittest.cc",
+      "sync/cloud_tab_sync_model_unittest.cc",
+      "automation/command_dispatcher_unittest.cc",
+      "automation/devtools_action_executor_unittest.cc",
+      "automation/devtools_client_adapter_unittest.cc",
+      "automation/ref_registry_unittest.cc",
+      "automation/snapshot_capture_unittest.cc",
+      "automation/selector_resolver_unittest.cc",
+      "automation/snapshot_builder_unittest.cc",
+      "spaces/space_browser_service_unittest.cc",
+      "spaces/space_control_lease_unittest.cc",
+      "agent_control/agent_control_session_unittest.cc",
+      "agent_control/agent_notices_unittest.cc",
+      "agent_control/control_presentation_unittest.cc",
+      "agent_control/control_view_tracker_unittest.cc",
+      "agent_control/control_view_unittest.cc",
+      "machines/machine_registry_unittest.cc",
+      "machines/machine_viewer_socket_unittest.cc",
+      "machines/machine_wire_unittest.cc",
+      "machines/paired_credentials_unittest.cc",
+    ]
+    data = [ "machines/test_data/machine-v1.json" ]
+    deps = [
+      ":machines",
+      ":machines_test_support",
+      "//components/os_crypt/async/browser",
+      "//components/os_crypt/async/browser:test_support",
+      "//components/os_crypt/async/common",
+      "//crypto",
+      "//net",
+      "//services/network/public/cpp",
+      ":agent_control",
+      ":automation",
+      ":command_bar",
+      ":command_bar_autocomplete",
+      ":identity",
+      ":space_control_lease",
+      ":spaces",
+      ":tab_sync",
+      ":tab_sync_model",
+      "//base/test:run_all_unittests",
+      "//base/test:test_support",
+      "//components/prefs:test_support",
+
+      # :spaces and :automation call into the browser (TabStripModel,
+      # ProfileManager, SessionService, ...) without linking it themselves.
+      "//chrome/browser",
+      "//components/omnibox/browser",
+      "//components/search_engines",
+      "//testing/gtest",
+      "//ui/base",
+      "//url",
+    ]
+
+    if (is_linux || is_mac) {
+      sources += [
+        "local_agent/agent_page_unittest.cc",
+        "local_agent/agent_secret_store_unittest.cc",
+        "local_agent/local_agent_protocol_unittest.cc",
+        "local_agent/local_agent_server_unittest.cc",
+        "local_agent/local_agent_socket_path_unittest.cc",
+      ]
+      deps += [
+        ":local_agent",
+        ":local_agent_test_client",
+        "//ui/accessibility",
+        ":local_agent_transport",
+      ]
+    }
+  }
+
+  # The pure sync rules (filters, limits, change detection, wire shapes) in a
+  # small binary that links only the model.
+  test("cloud_chrome_tab_sync_unittests") {
+    sources = [ "sync/cloud_tab_sync_model_unittest.cc" ]
+    deps = [
+      ":tab_sync_model",
+      "//base/test:run_all_unittests",
+      "//base/test:test_support",
+      "//testing/gtest",
+      "//url",
+    ]
+  }
+
+  # The agent control view: parsing, the state machine's presentation, the
+  # session and the client, in a small binary that links only :agent_control.
+  # (The client test makes real URL loaders, so it needs Mojo initialised; it
+  # only runs here, with the Mojo test main.)
+  test("cloud_chrome_agent_control_unittests") {
+    sources = [
+      "agent_control/agent_control_client_unittest.cc",
+      "agent_control/agent_control_session_unittest.cc",
+      "agent_control/agent_notices_unittest.cc",
+      "agent_control/control_presentation_unittest.cc",
+      "agent_control/control_view_tracker_unittest.cc",
+      "agent_control/control_view_unittest.cc",
+    ]
+    deps = [
+      ":agent_control",
+      "//base/test:test_support",
+      "//mojo/core/test:run_all_unittests",
+      "//net",
+      "//services/network:test_support",
+      "//services/network/public/cpp",
+      "//testing/gtest",
+      "//url",
+    ]
+  }
+
+  # Usage statistics: the allowlist, the batch builder, the answer and id, the
+  # checks that keep sandboxes and test runs out, the sender and the service,
+  # with a fake network. Links only :analytics_core (no browser). The sender and
+  # the service make real URL loaders, so Mojo is initialised (the Mojo test
+  # main).
+  test("cloud_chrome_analytics_unittests") {
+    sources = [
+      "analytics/analytics_batch_unittest.cc",
+      "analytics/analytics_consent_unittest.cc",
+      "analytics/analytics_eligibility_unittest.cc",
+      "analytics/analytics_sender_unittest.cc",
+      "analytics/analytics_service_unittest.cc",
+    ]
+    deps = [
+      ":analytics_core",
+      ":analytics_events",
+      "//base/test:test_support",
+      "//components/prefs:test_support",
+      "//mojo/core/test:run_all_unittests",
+      "//net",
+      "//services/network:test_support",
+      "//services/network/public/cpp",
+      "//services/network/public/mojom",
+      "//testing/gtest",
+      "//url",
+    ]
+  }
+
+  test("cloud_chrome_cloud_tab_unittests") {
+    sources = [
+      "cloud_tabs/cloud_tab_history_unittest.cc",
+      "cloud_tabs/cloud_tab_input_queue_unittest.cc",
+    ]
+    deps = [
+      ":cloud_tab_history",
+      ":cloud_tab_input_queue",
+      "//base/test:run_all_unittests",
+      "//base/test:test_support",
+      "//testing/gtest",
+    ]
+  }
+
+  test("cloud_chrome_update_unittests") {
+    sources = [ "update/update_manifest_unittest.cc" ]
+    deps = [
+      ":update_manifest",
+      "//base/test:run_all_unittests",
+      "//testing/gtest",
+      "//third_party/boringssl",
+    ]
+  }
+
+  # The pure checklist state mapping, in a small binary that links only the
+  # model. (The larger cloud_chrome_unit_tests target additionally links the
+  # browser-backed Spaces library.)
+  test("cloud_chrome_status_unittests") {
+    sources = [ "status/cloud_status_model_unittest.cc" ]
+    deps = [
+      ":cloud_status_model",
+      "//base/test:run_all_unittests",
+      "//base/test:test_support",
+      "//testing/gtest",
+    ]
+  }
+
+  # Fast target for the pure command bar model: it links only :command_bar,
+  # base and gtest, so it does not need the browser to build. The same sources
+  # also run in cloud_chrome_unit_tests, which additionally holds the tests that
+  # need the omnibox library (autocomplete_suggestion_mapping_unittest.cc, whose
+  # link closure is most of the browser).
+  test("cloud_chrome_command_bar_unittests") {
+    sources = [
+      "command_bar/all_spaces_tab_provider_unittest.cc",
+      "command_bar/cloud_tab_provider_unittest.cc",
+      "command_bar/command_bar_all_spaces_unittest.cc",
+      "command_bar/command_bar_cloud_tabs_unittest.cc",
+      "command_bar/command_bar_entry_policy_unittest.cc",
+      "command_bar/command_bar_lease_policy_unittest.cc",
+      "command_bar/command_bar_service_unittest.cc",
+      "command_bar/command_bar_suggestions_unittest.cc",
+      "command_bar/fake_command_bar_environment.cc",
+      "command_bar/fake_command_bar_environment.h",
+      "command_bar/local_tab_provider_unittest.cc",
+      "command_bar/move_tab_unittest.cc",
+      "command_bar/remote_device_tab_unittest.cc",
+      "command_bar/space_action_provider_unittest.cc",
+    ]
+    deps = [
+      ":command_bar",
+      ":space_control_lease",
+      "//base/test:run_all_unittests",
+      "//base/test:test_support",
+      "//testing/gtest",
+    ]
+  }
+
+  source_set("local_agent_test_client") {
+    testonly = true
+    sources = []
+    public_deps = [
+      "//base",
+      "//base/test:test_support",
+    ]
+    if (is_linux || is_mac) {
+      sources += [
+        "local_agent/local_agent_test_client.cc",
+        "local_agent/local_agent_test_client.h",
+      ]
+    }
+  }
+
+  source_set("browser_tests") {
+    testonly = true
+    defines = [ "HAS_OUT_OF_PROC_TEST_RUNNER" ]
+    sources = [
+      "product_name_browsertest.cc",
+      "spaces/space_profile_manager_browsertest.cc",
+    ]
+    if (is_mac || is_linux) {
+      sources += [
+        "spaces/command_bar_browsertest.cc",
+        "spaces/native_binding_storage_browsertest.cc",
+        "spaces/space_layout_browsertest.cc",
+        "spaces/space_restore_browsertest.cc",
+        "spaces/space_sidebar_browsertest.cc",
+        "account/cloud_account_browsertest.cc",
+        "account/cloud_account_settings_browsertest.cc",
+        "cloud_tabs/cloud_tab_browsertest.cc",
+        "launcher/cloud_launcher_browsertest.cc",
+        "machines/machine_browsertest.cc",
+        "machines/machine_program_for_testing.cc",
+        "machines/machine_program_for_testing.h",
+        "onboarding/fake_onboarding_actions.cc",
+        "onboarding/fake_onboarding_actions.h",
+        "onboarding/onboarding_actions_browsertest.cc",
+        "first_run_landing_browsertest.cc",
+        "onboarding/onboarding_page_browsertest.cc",
+        "status/cloud_status_browsertest.cc",
+        "sync/cloud_account_sync_browsertest.cc",
+        "sync/cloud_tab_sync_browsertest.cc",
+        "update/cloud_update_browsertest.cc",
+        "local_agent/local_agent_browsertest.cc",
+        "local_agent/local_agent_browsertest_base.h",
+        "local_agent/agent_actions_browsertest.cc",
+        "local_agent/agent_sign_in_browsertest.cc",
+        "//chrome/browser/ui/views/cloud_chrome/agent_notice_browsertest.cc",
+      ]
+    }
+    if (is_linux) {
+      sources += [
+        "analytics/analytics_browsertest.cc",
+        "agent_control/agent_control_browsertest.cc",
+        "spaces/space_input_event_handler_browsertest.cc",
+      ]
+    }
+    sources += [
+      "automation/devtools_action_executor_browsertest.cc",
+      "automation/native_page_runtime_browsertest.cc",
+      "automation/snapshot_refs_browsertest.cc",
+    ]
+    deps = [
+      "//chrome/browser/ui/views/frame:browser_view_header",
+      "//chrome/browser/sync:sync",
+      "//chrome/browser/ui:browser_live_tab_context",
+      "//chrome/browser/ui:accelerator_utils_headers",
+      "//components/javascript_dialogs",
+      "//components/safe_browsing/core/browser/sync:sync",
+      "//chrome/test/base:profile_lifecycle_test_utils",
+      ":account",
+      ":agent_control",
+      ":analytics",
+      ":automation",
+      ":cloud_browsing",
+      ":cloud_status",
+      ":cloud_tabs",
+      ":command_bar",
+      ":first_run_landing",
+      ":launcher",
+      ":machines",
+      ":machines_test_support",
+      ":onboarding_actions",
+      ":onboarding_host",
+      ":spaces",
+      ":tab_sync",
+      ":update",
+      "//base/test:test_support",
+      "//components/network_session_configurator/common",
+      "//components/network_time",
+      "//components/omnibox/browser",
+      "//components/os_crypt/async/browser",
+      "//third_party/re2",
+      "//chrome/browser/spellchecker",
+      "//chrome/app:branded_strings",
+      "//chrome/app:command_ids",
+      "//chrome/browser/ui/toolbar",
+      "//net:test_support",
+      "//third_party/boringssl",
+      "//ui/webui",
+      "//chrome/browser/ssl",
+      "//components/security_state/core",
+      "//chrome/browser:browser_process",
+      "//chrome/browser/first_run",
+      "//chrome/browser/profiles",
+      "//chrome/browser/ui:browser_actions",
+      "//chrome/browser/ui/startup:startup",
+      "//chrome/browser/ui/tabs:tabs",
+      "//chrome/browser/ui/tabs:tab_model",
+      "//chrome/browser/ui/views/cloud_chrome",
+      "//chrome/browser/ui/views/tabs:base",
+      "//chrome/browser/ui/views/tabs/dragging:dragging",
+      "//chrome/test:test_support",
+      "//chrome/browser/apps/app_service",
+      "//chrome/browser/apps/app_service:app_registry_cache_waiter",
+      "//chrome/browser/apps/link_capturing:test_support",
+      "//chrome/browser/net",
+      "//chrome/browser/web_applications",
+      "//chrome/browser/web_applications:web_applications_test_support",
+      "//components/device_reauth",
+      "//components/device_reauth:test_support",
+      "//components/history/core/browser",
+      "//components/password_manager/core/browser",
+      "//components/password_manager/core/browser:password_string",
+      "//components/password_manager/core/browser/password_store:password_store_interface",
+      "//chrome/browser/password_manager",
+      "//components/javascript_dialogs",
+      "//components/sync:test_support",
+      "//components/sync/protocol",
+      "//content/test:test_support",
+      "//services/network:test_support",
+      "//ui/shell_dialogs:test_support",
+      "//testing/gtest",
+      "//url",
+    ]
+    if (is_mac) {
+      deps += [ "//ui/base:test_support" ]
+    }
+    if (is_mac || is_linux) {
+      deps += [
+        ":local_agent",
+        ":local_agent_test_client",
+      ]
+    }
+  }
+}

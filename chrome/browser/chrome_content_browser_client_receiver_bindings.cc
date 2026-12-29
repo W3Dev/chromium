@@ -9,6 +9,7 @@
 #include "base/metrics/histogram_functions.h"
 #include "base/task/single_thread_task_runner.h"
 #include "build/build_config.h"
+#include "chrome/browser/cloud_chrome/local_agent/agent_page.h"  // nogncheck
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/chrome_browser_interface_binders.h"
 #include "chrome/browser/chrome_browser_interface_binders_webui.h"
@@ -27,6 +28,7 @@
 #include "chrome/browser/supervised_user/supervised_user_navigation_observer.h"
 #include "chrome/browser/sync_tab_context/tab_context_decryption_token_tab_helper.h"
 #include "chrome/browser/trusted_vault/trusted_vault_encryption_keys_tab_helper.h"
+#include "chrome/common/cloud_chrome/agent_actions.mojom.h"
 #include "chrome/common/buildflags.h"
 #include "chrome/common/chrome_features.h"
 #include "chrome/common/request_header_integrity/buildflags.h"
@@ -383,6 +385,17 @@ void ChromeContentBrowserClient::
                                                      associated_registry);
   }
 
+#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC)
+  associated_registry.AddInterface<cloud_chrome::mojom::AgentSecretHost>(
+      base::BindRepeating(
+          [](content::RenderFrameHost* render_frame_host,
+             mojo::PendingAssociatedReceiver<
+                 cloud_chrome::mojom::AgentSecretHost> receiver) {
+            cloud_chrome::local_agent::AgentPage::BindSecretHost(
+                render_frame_host, std::move(receiver));
+          },
+          &render_frame_host));
+#endif
   associated_registry.AddInterface<autofill::mojom::AutofillDriver>(
       base::BindRepeating(
           &autofill::ContentAutofillDriverFactory::BindAutofillDriver,

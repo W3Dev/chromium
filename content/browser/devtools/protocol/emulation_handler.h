@@ -5,6 +5,8 @@
 #ifndef CONTENT_BROWSER_DEVTOOLS_PROTOCOL_EMULATION_HANDLER_H_
 #define CONTENT_BROWSER_DEVTOOLS_PROTOCOL_EMULATION_HANDLER_H_
 
+#include <stdint.h>
+
 #include <memory>
 #include <optional>
 
@@ -135,6 +137,7 @@ class EmulationHandler : public DevToolsDomainHandler,
   blink::DeviceEmulationParams GetDeviceEmulationParams();
   void SetDeviceEmulationParams(const blink::DeviceEmulationParams& params);
 
+  uint64_t device_metrics_revision() const { return device_metrics_revision_; }
   bool device_emulation_enabled() { return device_emulation_enabled_; }
 
   // Applies the network request header overrides on `headers`.  If the
@@ -181,6 +184,8 @@ class EmulationHandler : public DevToolsDomainHandler,
 
   bool touch_emulation_enabled_;
   std::string touch_emulation_configuration_;
+  // Client changes supersede temporary emulation used by an in-flight screenshot.
+  uint64_t device_metrics_revision_ = 0;
   bool device_emulation_enabled_;
   bool focus_emulation_enabled_;
   blink::DeviceEmulationParams device_emulation_params_;

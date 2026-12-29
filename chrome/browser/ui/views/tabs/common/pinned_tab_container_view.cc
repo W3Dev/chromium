@@ -24,6 +24,8 @@
 #include "ui/views/view_class_properties.h"
 #include "ui/views/view_utils.h"
 
+DEFINE_UI_CLASS_PROPERTY_KEY(bool, kPinnedTabsFourColumnGridKey, false)
+
 namespace {
 
 std::unique_ptr<PinnedTabContainerView::LayoutManager>
@@ -280,6 +282,19 @@ const TabCollectionNode* PinnedTabContainerView::GetCollectionNodeFromView(
     return split_tab_view->collection_node();
   }
   return nullptr;
+}
+
+bool PinnedTabContainerView::UsesFourColumnGrid() const {
+  return IsInSpaceSidebar(this);
+}
+
+bool IsInSpaceSidebar(const views::View* view) {
+  for (; view; view = view->parent()) {
+    if (view->GetProperty(kPinnedTabsFourColumnGridKey)) {
+      return true;
+    }
+  }
+  return false;
 }
 
 BEGIN_METADATA(PinnedTabContainerView)

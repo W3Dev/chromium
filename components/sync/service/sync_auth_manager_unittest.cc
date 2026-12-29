@@ -4,6 +4,9 @@
 
 #include "components/sync/service/sync_auth_manager.h"
 
+#include <optional>
+
+#include "base/memory/raw_ptr.h"
 #include "base/run_loop.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/mock_callback.h"
@@ -17,6 +20,8 @@
 #include "components/sync/base/features.h"
 #include "components/sync/engine/connection_status.h"
 #include "components/sync/engine/sync_credentials.h"
+#include "components/sync/service/sync_custom_account_source.h"
+#include "google_apis/gaia/gaia_id.h"
 #include "net/base/net_errors.h"
 #include "services/network/test/test_url_loader_factory.h"
 #include "testing/gmock/include/gmock/gmock.h"
@@ -1317,6 +1322,226 @@ TEST_P(SyncAuthManagerTest, FetchAccessTokenRespectsRetryBackoffTimer) {
   identity_env()->WaitForAccessTokenRequestIfNecessaryAndRespondWithToken(
       "second_token", base::Time::Now() + base::Hours(1));
   EXPECT_FALSE(auth_manager->IsRetryingAccessTokenFetchForTest());
+}
+
+// CloudChromium: a custom account source replaces the Google primary account
+// and OAuth.
+class FakeCustomAccountSource : public SyncCustomAccountSource {
+ public:
+  std::optional<CoreAccountInfo> GetAccount() const override { return account_; }
+  bool IsLoaded() const override { return loaded_; }
+  void FetchAccessToken(TokenCallback callback) override {
+    ++token_requests_;
+    if (hold_) {
+      // Like the real source, whose token comes from an asynchronous
+      // registration: the answer arrives later, with the token of this moment.
+      held_.push_back({std::move(callback), token_});
+      return;
+    }
+    Answer(std::move(callback), token_);
+  }
+  void Answer(TokenCallback callback, const std::string& token) {
+    if (token.empty()) {
+      std::move(callback).Run(
+          GoogleServiceAuthError::FromConnectionError(net::ERR_FAILED),
+          signin::AccessTokenInfo());
+      return;
+    }
+    std::move(callback).Run(GoogleServiceAuthError::AuthErrorNone(),
+                            signin::AccessTokenInfo(
+                                token, base::Time::Now() + base::Hours(1), ""));
+  }
+  // Holds the answers to token requests until ReleaseHeld().
+  void HoldTokens() { hold_ = true; }
+  size_t held() const { return held_.size(); }
+  void ReleaseHeld(size_t index) {
+    Held entry = std::move(held_[index]);
+    held_.erase(held_.begin() + index);
+    Answer(std::move(entry.callback), entry.token);
+  }
+  void SetAccountChangedCallback(base::RepeatingClosure callback) override {
+    changed_ = std::move(callback);
+  }
+  std::string GetProfileSyncId(bool create) override {
+    return "0b6f7c1e-8f3a-4a7e-9a52-3c1d2b4e5f60";
+  }
+
+  void SignIn(const std::string& token,
+              const std::string& subject = "subject-1") {
+    account_ = CoreAccountInfo();
+    account_->gaia = GaiaId(subject);
+    account_->account_id = CoreAccountId::FromGaiaId(account_->gaia);
+    account_->email = "ada@example.test";
+    token_ = token;
+    loaded_ = true;
+    changed_.Run();
+  }
+  void SignOut() {
+    account_.reset();
+    changed_.Run();
+  }
+  void Load() {
+    loaded_ = true;
+    changed_.Run();
+  }
+
+  int token_requests_ = 0;
+
+ private:
+  struct Held {
+    TokenCallback callback;
+    std::string token;
+  };
+  bool hold_ = false;
+  std::vector<Held> held_;
+  std::optional<CoreAccountInfo> account_;
+  std::string token_;
+  bool loaded_ = false;
+  base::RepeatingClosure changed_;
+};
+
+class SyncAuthManagerCustomAccountTest : public SyncAuthManagerTest {
+ protected:
+  std::unique_ptr<SyncAuthManager> CreateWithSource() {
+    auto source = std::make_unique<FakeCustomAccountSource>();
+    source_ = source.get();
+    return std::make_unique<SyncAuthManager>(
+        identity_env()->identity_manager(), &delegate(), base::Seconds(5),
+        std::move(source));
+  }
+  raw_ptr<FakeCustomAccountSource, DanglingUntriaged> source_ = nullptr;
+};
+
+INSTANTIATE_TEST_SUITE_P(Dice_Mirror,
+                         SyncAuthManagerCustomAccountTest,
+                         ::testing::Values(signin::ConsentLevel::kSignin));
+
+TEST_P(SyncAuthManagerCustomAccountTest, UsesTheCustomAccountAsConsumer) {
+  std::unique_ptr<SyncAuthManager> auth_manager = CreateWithSource();
+  auth_manager->RegisterForAuthNotifications();
+  EXPECT_FALSE(auth_manager->IsActiveAccountInfoFullyLoaded());
+  EXPECT_TRUE(auth_manager->GetActiveAccountInfo().account_info.IsEmpty());
+
+  // A Google primary account is ignored.
+  identity_env()->MakePrimaryAccountAvailable("google@email.com",
+                                              signin::ConsentLevel::kSignin);
+  EXPECT_TRUE(auth_manager->GetActiveAccountInfo().account_info.IsEmpty());
+
+  EXPECT_CALL(delegate(), SyncAuthAccountStateChanged);
+  source_->SignIn("bearer-1");
+  EXPECT_TRUE(auth_manager->IsActiveAccountInfoFullyLoaded());
+  const SyncAccountInfo account = auth_manager->GetActiveAccountInfo();
+  EXPECT_EQ("ada@example.test", account.account_info.email);
+  EXPECT_FALSE(account.is_sync_consented);
+  // Decided at once, without the Google finder; never enterprise.
+  EXPECT_EQ(signin::AccountManagedStatusFinderOutcome::kConsumerNotWellKnown,
+            account.managed_status);
+}
+
+TEST_P(SyncAuthManagerCustomAccountTest, FetchesTheCustomToken) {
+  std::unique_ptr<SyncAuthManager> auth_manager = CreateWithSource();
+  auth_manager->RegisterForAuthNotifications();
+  source_->SignIn("bearer-1");
+
+  auth_manager->ConnectionOpened();
+  EXPECT_EQ(1, source_->token_requests_);
+  EXPECT_EQ("bearer-1", auth_manager->GetCredentials().access_token_info.token);
+  EXPECT_EQ(GoogleServiceAuthError::AuthErrorNone(),
+            auth_manager->GetLastAuthError());
+
+  // A rejected token is dropped and asked for again, without IdentityManager.
+  auth_manager->ConnectionStatusChanged(CONNECTION_AUTH_ERROR);
+  EXPECT_TRUE(auth_manager->GetCredentials().access_token_info.token.empty());
+  EXPECT_TRUE(auth_manager->IsRetryingAccessTokenFetchForTest());
+
+  EXPECT_CALL(delegate(), SyncAuthAccountStateChanged);
+  source_->SignOut();
+  EXPECT_TRUE(auth_manager->GetActiveAccountInfo().account_info.IsEmpty());
+  EXPECT_FALSE(auth_manager->IsRetryingAccessTokenFetchForTest());
+}
+
+TEST_P(SyncAuthManagerCustomAccountTest, TransientTokenFailureRetries) {
+  std::unique_ptr<SyncAuthManager> auth_manager = CreateWithSource();
+  auth_manager->RegisterForAuthNotifications();
+  source_->SignIn("");  // The source cannot give a token yet.
+
+  auth_manager->ConnectionOpened();
+  EXPECT_TRUE(auth_manager->GetCredentials().access_token_info.token.empty());
+  EXPECT_TRUE(auth_manager->IsRetryingAccessTokenFetchForTest());
+  EXPECT_FALSE(auth_manager->IsSyncPaused());
+}
+
+// The real source answers asynchronously (the install may have to register
+// first), so the fetch is in flight for a while.
+TEST_P(SyncAuthManagerCustomAccountTest, AuthErrorWhileTheFetchIsPendingAsksOnce) {
+  std::unique_ptr<SyncAuthManager> auth_manager = CreateWithSource();
+  auth_manager->RegisterForAuthNotifications();
+  source_->HoldTokens();
+  source_->SignIn("bearer-1");
+
+  auth_manager->ConnectionOpened();
+  ASSERT_EQ(1, source_->token_requests_);
+  ASSERT_EQ(1u, source_->held());
+  EXPECT_TRUE(auth_manager->GetCredentials().access_token_info.token.empty());
+
+  // The connection reports a rejected token before the first answer: no second
+  // request goes out, and nothing is scheduled.
+  auth_manager->ConnectionStatusChanged(CONNECTION_AUTH_ERROR);
+  EXPECT_EQ(1, source_->token_requests_);
+  EXPECT_FALSE(auth_manager->IsRetryingAccessTokenFetchForTest());
+
+  source_->ReleaseHeld(0);
+  EXPECT_EQ("bearer-1", auth_manager->GetCredentials().access_token_info.token);
+  EXPECT_EQ(1, source_->token_requests_);
+}
+
+TEST_P(SyncAuthManagerCustomAccountTest, SignOutWhileTheFetchIsPendingDropsTheLateToken) {
+  std::unique_ptr<SyncAuthManager> auth_manager = CreateWithSource();
+  auth_manager->RegisterForAuthNotifications();
+  source_->HoldTokens();
+  source_->SignIn("bearer-1");
+  auth_manager->ConnectionOpened();
+  ASSERT_EQ(1u, source_->held());
+
+  source_->SignOut();
+  EXPECT_TRUE(auth_manager->GetActiveAccountInfo().account_info.IsEmpty());
+
+  // The answer that arrives afterwards is ignored: no token, no crash, no
+  // credentials for a signed-out account.
+  source_->ReleaseHeld(0);
+  EXPECT_TRUE(auth_manager->GetCredentials().access_token_info.token.empty());
+  EXPECT_FALSE(auth_manager->IsRetryingAccessTokenFetchForTest());
+}
+
+TEST_P(SyncAuthManagerCustomAccountTest, SwitchingAccountsWhileTheFetchIsPendingUsesOnlyTheSecondToken) {
+  std::unique_ptr<SyncAuthManager> auth_manager = CreateWithSource();
+  auth_manager->RegisterForAuthNotifications();
+  source_->HoldTokens();
+  source_->SignIn("bearer-a", "subject-a");
+  auth_manager->ConnectionOpened();
+  ASSERT_EQ(1u, source_->held());
+
+  // Account B signs in before A's token arrived; the engine reconnects.
+  source_->SignIn("bearer-b", "subject-b");
+  EXPECT_EQ("subject-b", auth_manager->GetActiveAccountInfo().account_info.gaia.ToString());
+  auth_manager->ConnectionClosed();
+  auth_manager->ConnectionOpened();
+  ASSERT_EQ(2u, source_->held());
+
+  // A's late answer comes first and is ignored; B's is the one used.
+  source_->ReleaseHeld(0);
+  EXPECT_TRUE(auth_manager->GetCredentials().access_token_info.token.empty());
+  source_->ReleaseHeld(0);
+  EXPECT_EQ("bearer-b", auth_manager->GetCredentials().access_token_info.token);
+}
+
+TEST_P(SyncAuthManagerCustomAccountTest, SignedOutOnceLoaded) {
+  std::unique_ptr<SyncAuthManager> auth_manager = CreateWithSource();
+  auth_manager->RegisterForAuthNotifications();
+  // The first time "signed out" is known counts as an account state change.
+  EXPECT_CALL(delegate(), SyncAuthAccountStateChanged);
+  source_->Load();
+  EXPECT_TRUE(auth_manager->IsActiveAccountInfoFullyLoaded());
 }
 
 }  // namespace

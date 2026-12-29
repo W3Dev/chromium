@@ -4,6 +4,8 @@
 
 #include "chrome/browser/password_manager/chrome_password_manager_client.h"
 
+#include "chrome/browser/cloud_chrome/spaces/space_browser_service.h"  // nogncheck
+
 #include <memory>
 #include <optional>
 #include <string>
@@ -462,6 +464,14 @@ bool ChromePasswordManagerClient::PromptUserToSaveOrUpdatePassword(
   if (!CanShowBubbleOnURL(web_contents()->GetLastCommittedURL())) {
     return false;
   }
+#if !BUILDFLAG(IS_ANDROID)
+  // What goes through a local agent's tab is not offered for saving, not even
+  // later from the address bar: the agent's own card asks that.
+  if (cloud_chrome::spaces::SpaceBrowserService::IsAgentsSubmission(
+          web_contents())) {
+    return false;
+  }
+#endif
 #if BUILDFLAG(IS_ANDROID)
   if (form_to_save->IsBlocklisted()) {
     autofill::LogManager* log_manager = GetCurrentLogManager();
@@ -508,7 +518,9 @@ void ChromePasswordManagerClient::ShowManualFallbackForSaving(
     bool has_generated_password,
     bool is_update) {
 #if !BUILDFLAG(IS_ANDROID)
-  if (!CanShowBubbleOnURL(web_contents()->GetLastCommittedURL())) {
+  if (!CanShowBubbleOnURL(web_contents()->GetLastCommittedURL()) ||
+      cloud_chrome::spaces::SpaceBrowserService::IsAgentsSubmission(
+          web_contents())) {
     return;
   }
 
@@ -525,7 +537,9 @@ void ChromePasswordManagerClient::ShowManualFallbackForSaving(
 
 void ChromePasswordManagerClient::HideManualFallbackForSaving() {
 #if !BUILDFLAG(IS_ANDROID)
-  if (!CanShowBubbleOnURL(web_contents()->GetLastCommittedURL())) {
+  if (!CanShowBubbleOnURL(web_contents()->GetLastCommittedURL()) ||
+      cloud_chrome::spaces::SpaceBrowserService::IsAgentHeldContents(
+          web_contents())) {
     return;
   }
 
@@ -1959,6 +1973,14 @@ ChromePasswordManagerClient::GetUndoPasswordChangeController() {
 }
 
 bool ChromePasswordManagerClient::IsActorTaskActive() {
+#if !BUILDFLAG(IS_ANDROID)
+  // A tab of a local agent is the same case: no save bubble, list or filling on
+  // load, since nobody is there to answer.
+  if (cloud_chrome::spaces::SpaceBrowserService::IsAgentHeldContents(
+          web_contents())) {
+    return true;
+  }
+#endif
   actor::ActorKeyedService* actor_service =
       actor::ActorKeyedService::Get(GetProfile());
   if (!actor_service) {

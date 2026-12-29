@@ -2,6 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include "chrome/browser/cloud_chrome/spaces/space_browser_service.h"  // nogncheck
 #include "chrome/browser/ui/sync/browser_synced_window_delegate.h"
 
 #include "base/check.h"
@@ -117,6 +118,14 @@ bool BrowserSyncedWindowDelegate::ShouldSync() const {
   if (!IsTypeNormal() && !IsTypePopup()) {
     return false;
   }
+
+#if !BUILDFLAG(IS_ANDROID)
+  // Nor an agent's window that the person has not seen.
+  if (cloud_chrome::spaces::SpaceBrowserService::IsAgentOnlyWindow(
+          &browser_.get())) {
+    return false;
+  }
+#endif
 
   // Do not sync windows which are about to be closed.
   return !browser_->capabilities()->IsAttemptingToCloseBrowser();

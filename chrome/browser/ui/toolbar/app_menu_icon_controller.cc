@@ -138,6 +138,9 @@ AppMenuIconController::AppMenuIconController(UpgradeDetector* upgrade_detector,
 #endif
 
   upgrade_detector_->AddObserver(this);
+  if (auto* cloud_update = cloud_chrome::update::CloudUpdateService::Get()) {
+    cloud_update_observation_.Observe(cloud_update);
+  }
 }
 
 AppMenuIconController::~AppMenuIconController() {
@@ -178,6 +181,15 @@ AppMenuIconController::GetTypeAndSeverity() const {
     }
   }
 
+  // CloudChromium: a newer release to download (this build does not install
+  // updates itself yet).
+  if (auto* cloud_update = cloud_chrome::update::CloudUpdateService::Get();
+      cloud_update && cloud_update->IsUpdateAvailable()) {
+    return {IconType::kUpgradeNotification,
+            cloud_update->status().update_required ? Severity::kHigh
+                                                   : Severity::kLow};
+  }
+
   // If you change the severity here, make sure to also change the menu icon
   // and the bubble icon.
   if (auto* error = GlobalErrorServiceFactory::GetForProfile(profile_)
@@ -190,6 +202,10 @@ AppMenuIconController::GetTypeAndSeverity() const {
 }
 
 void AppMenuIconController::OnGlobalErrorsChanged() {
+  UpdateDelegate();
+}
+
+void AppMenuIconController::OnUpdateStatusChanged() {
   UpdateDelegate();
 }
 

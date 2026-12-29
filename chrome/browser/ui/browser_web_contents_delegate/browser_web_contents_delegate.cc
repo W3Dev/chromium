@@ -15,6 +15,7 @@
 #include "chrome/browser/background/background_contents.h"
 #include "chrome/browser/background/background_contents_service.h"
 #include "chrome/browser/background/background_contents_service_factory.h"
+#include "chrome/browser/cloud_chrome/spaces/space_browser_service.h"
 #include "chrome/browser/content_settings/host_content_settings_map_factory.h"
 #include "chrome/browser/content_settings/page_specific_content_settings_delegate.h"
 #include "chrome/browser/custom_handlers/protocol_handler_registry_factory.h"
@@ -48,6 +49,7 @@
 #include "chrome/browser/ui/navigator/browser_navigator_params.h"
 #include "chrome/browser/ui/tab_dialogs.h"
 #include "chrome/browser/ui/tab_modal_confirm_dialog.h"
+#include "chrome/browser/ui/tabs/tab_close_types_data.h"
 #include "chrome/browser/ui/tabs/tab_enums.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/tabs/tab_strip_model_delegate.h"
@@ -125,9 +127,122 @@
 #include "ui/display/types/display_constants.h"
 #endif  // BUILDFLAG(IS_MAC)
 
+#include "chrome/browser/ui/tabs/public/tab_dialog_manager.h"
+#include "ui/views/controls/button/md_text_button.h"
+#include "ui/views/controls/webview/webview.h"
+#include "ui/views/window/dialog_delegate.h"
+
 DEFINE_USER_DATA(BrowserWebContentsDelegate);
 
 namespace {
+
+// A preview has no tab handle, session entry or opener. The source owns
+// the dialog, so closing the source also destroys the temporary WebContents.
+class LinkPeek final : public base::SupportsUserData::Data {
+ public:
+  static bool Show(BrowserWindowInterface* browser, tabs::TabInterface* tab,
+                   const content::OpenURLParams& params) {
+    if (!tab || !tab->IsActivated() || !tab->CanShowModalUI() ||
+        browser->GetType() != BrowserWindowInterface::TYPE_NORMAL ||
+        params.disposition != ui::mojom::WindowOpenDisposition::kNewWindow ||
+        !params.is_renderer_initiated || !params.user_gesture ||
+        params.triggering_event_info !=
+            blink::mojom::TriggeringEventInfo::kFromTrustedEvent ||
+        params.started_from_context_menu || params.post_data ||
+        !ui::PageTransitionCoreTypeIs(params.transition, ui::PAGE_TRANSITION_LINK) ||
+        !params.url.SchemeIsHTTPOrHTTPS() || params.url.has_username() ||
+        params.url.has_password() ||
+        !tab->GetContents()->GetLastCommittedURL().SchemeIsHTTPOrHTTPS() ||
+        cloud_chrome::spaces::SpaceBrowserService::IsAgentsPage(
+            tab->GetContents())) {
+      return false;
+    }
+    auto* manager = tabs::TabDialogManager::From(tab);
+    if (!manager || !manager->GetHostWidget()) {
+      return false;
+    }
+    auto* source = tab->GetContents();
+    auto owner = std::make_unique<LinkPeek>();
+    auto* peek = owner.get();
+    source->SetUserData(&key_, std::move(owner));
+    peek->source_ = source->GetWeakPtr();
+    peek->browser_ = browser->GetWeakPtr();
+    peek->url_ = params.url;
+    auto& dialog = peek->dialog_;
+    dialog.SetModalType(ui::mojom::ModalType::kChild);
+    dialog.SetOwnershipOfNewWidget(
+        views::Widget::InitParams::CLIENT_OWNS_WIDGET);
+    dialog.SetTitle(u"Link preview");
+    dialog.SetButtonLabel(ui::mojom::DialogButton::kOk, u"Open in tab");
+    dialog.SetButtonLabel(ui::mojom::DialogButton::kCancel, u"Dismiss");
+    if (!tab->IsSplit()) {
+      dialog.SetExtraView(std::make_unique<views::MdTextButton>(
+          base::BindRepeating(&LinkPeek::Split, base::Unretained(peek)),
+          u"Open beside"));
+    }
+    auto* view = dialog.SetContentsView(
+        std::make_unique<views::WebView>(source->GetBrowserContext()));
+    // A read-only preview. Follow links and enter data in a normal tab with
+    // browser security UI. Never promote a redirect as a typed address.
+    view->SetCanProcessEventsWithinSubtree(false);
+    view->SetFocusBehavior(views::View::FocusBehavior::NEVER);
+    const auto bounds = source->GetContainerBounds();
+    view->SetPreferredSize(gfx::Size(std::clamp(bounds.width() - 80, 320, 820),
+                                     std::clamp(bounds.height() - 150, 160, 620)));
+    peek->widget_ = manager->CreateTabScopedDialog(&dialog);
+    peek->widget_->MakeCloseSynchronous(
+        base::BindOnce(&LinkPeek::Close, base::Unretained(peek)));
+    view->LoadInitialURL(params.url);
+    peek->ignore_.emplace(view->GetWebContents()->IgnoreInputEvents(std::nullopt));
+    manager->ShowDialog(peek->widget_.get(),
+                        std::make_unique<tabs::TabDialogManager::Params>());
+    return true;
+  }
+
+ private:
+  void Split() {
+    split_ = true;
+    widget_->Close();
+  }
+
+  void Close(views::Widget::ClosedReason reason) {
+    const bool promote =
+        split_ || reason == views::Widget::ClosedReason::kAcceptButtonClicked;
+    auto source = source_;
+    auto browser = browser_;
+    const bool split = split_;
+    const GURL url = url_;
+    ignore_.reset();
+    url_ = GURL();
+    widget_.reset();
+    if (!source || !browser ||
+        browser->GetTabStripModel()->GetActiveWebContents() != source.get() ||
+        cloud_chrome::spaces::SpaceBrowserService::IsAgentsPage(source.get())) {
+      return;
+    }
+    if (!promote) {
+      source->Focus();
+      return;
+    }
+    NavigateParams nav(browser.get(), url, ui::PAGE_TRANSITION_LINK);
+    nav.source_contents = source.get();
+    nav.user_gesture = true;
+    nav.disposition =
+        split && !browser->GetTabStripModel()->GetActiveTab()->IsSplit()
+            ? ui::mojom::WindowOpenDisposition::kNewSplitView
+            : ui::mojom::WindowOpenDisposition::kNewForegroundTab;
+    Navigate(&nav);
+  }
+
+  static inline const char key_ = 0;
+  base::WeakPtr<content::WebContents> source_;
+  base::WeakPtr<BrowserWindowInterface> browser_;
+  GURL url_;
+  bool split_ = false;
+  views::DialogDelegate dialog_;
+  std::unique_ptr<views::Widget> widget_;
+  std::optional<content::WebContents::ScopedIgnoreInputEvents> ignore_;
+};
 
 const extensions::Extension* GetExtensionForOrigin(
     Profile* profile,
@@ -628,11 +743,37 @@ content::WebContents* BrowserWebContentsDelegate::OpenURLFromTab(
     return nullptr;
   }
 
+  if (LinkPeek::Show(&browser_.get(), source_tab, params)) {
+    return nullptr;
+  }
+
   const bool is_popup =
       source && blocked_content::ConsiderForPopupBlocking(
                     popup_delegate->nav_params()->disposition);
 
   chrome::ConfigureTabGroupForNavigation(popup_delegate->nav_params());
+
+  // As in AddNewContents(): what a page in an agent's Space opens is a tab
+  // there, and nothing is shown or raised for it, also not for a load in the
+  // same tab (Navigate() shows the window of a load the user asked for).
+  if (source && cloud_chrome::spaces::SpaceBrowserService::IsAgentsPage(source)) {
+    NavigateParams* nav_params = popup_delegate->nav_params();
+    nav_params->window_action = NavigateParams::WindowAction::kNoAction;
+    if (nav_params->disposition !=
+            ui::mojom::WindowOpenDisposition::kCurrentTab &&
+        nav_params->disposition !=
+            ui::mojom::WindowOpenDisposition::kSaveToDisk) {
+      if (!cloud_chrome::spaces::SpaceBrowserService::MayAgentPageOpenTab(
+              source, nav_params->user_gesture, nav_params->url)) {
+        return nullptr;
+      }
+      if (nav_params->disposition !=
+          ui::mojom::WindowOpenDisposition::kNewBackgroundTab) {
+        nav_params->disposition =
+            ui::mojom::WindowOpenDisposition::kNewForegroundTab;
+      }
+    }
+  }
 
   base::WeakPtr<content::NavigationHandle> navigation_handle =
       Navigate(popup_delegate->nav_params());
@@ -774,6 +915,18 @@ content::WebContents* BrowserWebContentsDelegate::AddNewContents(
                                                         source, disposition);
   }
 
+  // What a page in an agent's Space opens is a tab there, whatever size it asked
+  // for, and nothing is shown or raised: the window may not be on screen.
+  if (source && cloud_chrome::spaces::SpaceBrowserService::IsAgentsPage(source)) {
+    if (disposition != ui::mojom::WindowOpenDisposition::kNewBackgroundTab) {
+      disposition = ui::mojom::WindowOpenDisposition::kNewForegroundTab;
+    }
+    return chrome::AddWebContents(
+        &*browser_, source, std::move(new_contents), target_url, disposition,
+        window_features, NavigateParams::WindowAction::kNoAction,
+        user_gesture);
+  }
+
   // Postpone activating popups opened by content-fullscreen tabs. This permits
   // popups on other screens and retains fullscreen focus for exit accelerators.
   // Popups are activated when the opener exits fullscreen, which happens
@@ -824,6 +977,10 @@ void BrowserWebContentsDelegate::ActivateContents(
     return;
   }
   browser_->GetTabStripModel()->ActivateTabAt(index);
+  // `window.focus()` in an agent's Space picks the tab and raises nothing.
+  if (cloud_chrome::spaces::SpaceBrowserService::IsAgentsPage(contents)) {
+    return;
+  }
   window_->Activate();
 }
 
@@ -842,6 +999,12 @@ void BrowserWebContentsDelegate::LoadingStateChanged(
 }
 
 void BrowserWebContentsDelegate::CloseContents(content::WebContents* source) {
+  // The agent hears of it, and the Space keeps a tab. A close the tab strip was
+  // asked for carries its close types and reaches here after the page's unload
+  // handlers: only the other one is the page's own window.close().
+  cloud_chrome::spaces::SpaceBrowserService::ReportAgentTabClosing(
+      source, !TabCloseTypesData::FromWebContents(source) &&
+                  !unload_controller_->is_attempting_to_close_browser());
   unload_controller_->CloseContents(source);
 }
 
@@ -1000,6 +1163,14 @@ bool BrowserWebContentsDelegate::ShowRepostFormWarningDialog(
 std::unique_ptr<content::EyeDropper> BrowserWebContentsDelegate::OpenEyeDropper(
     content::RenderFrameHost* frame,
     content::EyeDropperListener* listener) {
+  // The eye dropper reads the person's screen.
+  content::WebContents* contents =
+      content::WebContents::FromRenderFrameHost(frame);
+  if (contents && cloud_chrome::spaces::SpaceBrowserService::IsAgentsPage(contents)) {
+    cloud_chrome::spaces::SpaceBrowserService::ReportAgentRefusal(
+        contents, "popup_list", /*main_navigation=*/false, GURL());
+    return nullptr;
+  }
   return window_->OpenEyeDropper(frame, listener);
 }
 
@@ -1183,6 +1354,11 @@ void BrowserWebContentsDelegate::RendererResponsive(
 content::JavaScriptDialogManager*
 BrowserWebContentsDelegate::GetJavaScriptDialogManager(
     content::WebContents* source) {
+  // The agent that holds the tab answers its dialogs.
+  if (content::JavaScriptDialogManager* agent =
+          cloud_chrome::spaces::SpaceBrowserService::AgentDialogManager(source)) {
+    return agent;
+  }
   if (content::JavaScriptDialogManager* interceptor =
           actor::JavaScriptDialogInterceptor::MaybeGetForWebContents(source)) {
     return interceptor;
@@ -1399,6 +1575,10 @@ void BrowserWebContentsDelegate::RegisterProtocolHandler(
 
   auto* web_contents =
       content::WebContents::FromRenderFrameHost(requesting_frame);
+  // Asking would put a bubble before the person for the agent's page.
+  if (cloud_chrome::spaces::SpaceBrowserService::IsAgentsPage(web_contents)) {
+    return;
+  }
 
   custom_handlers::ProtocolHandler handler =
       CreateProtocolHandlerForFrame(requesting_frame, protocol, url);

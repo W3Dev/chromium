@@ -31,6 +31,7 @@ source_set("settings") {
     "custom_home_pages_table_model.h",
     "device_tab_visibility_handler.h",
     "dictation_handler.h",
+    "cloud_account_handler.h",
     "downloads_handler.h",
     "font_handler.h",
     "glic_handler.h",
@@ -67,6 +68,9 @@ source_set("settings") {
   ]
 
   public_deps = [
+    "//chrome/browser/cloud_chrome:account",
+    "//chrome/browser/cloud_chrome:analytics",
+    "//chrome/browser/cloud_chrome:tab_sync",
     ":element_ids",
     "//base",
     "//chrome/browser:shell_integration",
@@ -145,6 +149,14 @@ source_set("settings") {
     sources += [ "mac_system_settings_handler.h" ]
   }
 
+  if (is_mac || is_linux) {
+    sources += [ "cloud_local_agent_handler.h" ]
+  }
+
+  if (is_mac || is_linux) {
+    sources += [ "cloud_machines_handler.h" ]
+  }
+
   if (is_chromeos) {
     public_deps += [
       "//chrome/browser/ash/accessibility",
@@ -157,6 +169,7 @@ source_set("settings") {
 
 source_set("impl") {
   sources = [
+    "cloud_account_handler.cc",
     "about_handler.cc",
     "accessibility_main_handler.cc",
     "appearance_handler.cc",
@@ -203,6 +216,10 @@ source_set("impl") {
 
   deps = [
     ":settings",
+    "//chrome/browser/cloud_chrome:account",
+    "//chrome/browser/cloud_chrome:launcher",
+    "//chrome/browser/cloud_chrome:update",
+    "//chrome/browser/ui/views/cloud_chrome",
     "//chrome/app:command_ids",
     "//chrome/app:generated_resources",
     "//chrome/app/vector_icons",
@@ -392,6 +409,21 @@ source_set("impl") {
     deps += [
       "//chrome/browser/optimization_guide",
       "//components/optimization_guide/core:ondevice",
+    ]
+  }
+
+  if (is_mac || is_linux) {
+    sources += [ "cloud_local_agent_handler.cc" ]
+    deps += [ "//chrome/browser/cloud_chrome:local_agent" ]
+  }
+
+  if (is_mac || is_linux) {
+    sources += [ "cloud_machines_handler.cc" ]
+    deps += [
+      "//chrome/browser/cloud_chrome:cloud_browsing",
+      "//chrome/browser/cloud_chrome:cloud_tabs",
+      "//chrome/browser/cloud_chrome:machines",
+      "//chrome/browser/cloud_chrome:spaces",
     ]
   }
 

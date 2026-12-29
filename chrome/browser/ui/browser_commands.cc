@@ -37,6 +37,10 @@
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/browsing_data/chrome_browsing_data_remover_delegate.h"
 #include "chrome/browser/chained_back_navigation_tracker.h"
+#include "chrome/browser/cloud_chrome/cloud_browsing.h"
+#include "chrome/browser/cloud_chrome/cloud_tabs/cloud_tab_helper.h"
+#include "chrome/browser/cloud_chrome/spaces/space_browser_service.h"
+#include "chrome/browser/cloud_chrome/spaces/space_window_switcher.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_side_panel_coordinator.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_utils.h"
 #include "chrome/browser/devtools/devtools_window.h"
@@ -44,6 +48,7 @@
 #include "chrome/browser/dino/dino_bookmark_iph_controller.h"
 #endif
 #include "chrome/browser/download/download_prefs.h"
+#include "chrome/browser/global_features.h"
 #include "chrome/browser/favicon/favicon_utils.h"
 #include "chrome/browser/feedback/report_unsafe_site_dialog.h"
 #include "chrome/browser/feedback/show_feedback_page.h"
@@ -1398,6 +1403,25 @@ void NewIncognitoWindow(Profile* profile, base::TimeTicks trigger_time) {
 void CloseWindow(BrowserWindowInterface* browser) {
   base::RecordAction(UserMetricsAction("CloseWindow"));
   browser->GetWindow()->Close();
+}
+
+bool MaybeRequestCloseSpaceWindow(BrowserWindowInterface* browser) {
+  // Space layout (Labs -> Cloud browsing): ⌘⇧W / Ctrl+Shift+W asks before
+  // closing a Space window that holds more than one tab. Labs off and
+  // non-Space windows keep the stock close path.
+  if (!browser || !browser->GetProfile() ||
+      !cloud_chrome::IsSpaceLayoutEnabled(browser->GetProfile())) {
+    return false;
+  }
+  if (!g_browser_process || !g_browser_process->GetFeatures()) {
+    return false;
+  }
+  auto* service = g_browser_process->GetFeatures()->space_browser_service();
+  if (!service) {
+    return false;
+  }
+  auto* switcher = service->window_switcher();
+  return switcher && switcher->RequestCloseSpace(browser);
 }
 
 #if BUILDFLAG(IS_WIN)
@@ -3073,6 +3097,13 @@ bool CanViewSource(BrowserWindowInterface* browser) {
 
   WebContents* web_contents =
       browser->GetTabStripModel()->GetActiveWebContents();
+
+  // CloudChromium: it would fetch the cloud page's address from this computer.
+  if (auto* cloud = cloud_chrome::cloud_tabs::CloudTabHelper::FromWebContents(
+          web_contents);
+      cloud && cloud->showing_cloud()) {
+    return false;
+  }
 
   return web_contents->GetController().CanViewSource();
 }

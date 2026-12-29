@@ -33,6 +33,7 @@
 #include "base/scoped_observation.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/stringprintf.h"
+#include "base/strings/utf_string_conversions.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/trace_event/trace_event.h"
@@ -40,6 +41,12 @@
 #include "chrome/app/chrome_command_ids.h"
 #include "chrome/browser/actor/ui/actor_overlay_web_view.h"
 #include "chrome/browser/app_mode/app_mode_utils.h"
+#include "chrome/browser/browser_process.h"
+#if !BUILDFLAG(IS_ANDROID)
+#include "chrome/browser/cloud_chrome/spaces/space_browser_service.h"
+#include "chrome/browser/cloud_chrome/cloud_browsing.h"
+#include "chrome/browser/cloud_chrome/spaces/space_sidebar_controller.h"
+#endif
 #include "chrome/browser/browsing_data/browsing_data_important_sites_util.h"
 #include "chrome/browser/desktop_to_mobile_promos/promos_utils.h"
 #include "chrome/browser/devtools/devtools_ui_controller.h"
@@ -51,6 +58,9 @@
 #include "chrome/browser/extensions/browser_extension_window_controller.h"
 #include "chrome/browser/extensions/extension_util.h"
 #include "chrome/browser/feature_engagement/tracker_factory.h"
+#if !BUILDFLAG(IS_ANDROID)
+#include "chrome/browser/global_features.h"
+#endif
 #include "chrome/browser/glic/public/features.h"
 #include "chrome/browser/headless/headless_mode_util.h"
 #include "chrome/browser/history/history_service_factory.h"
@@ -64,6 +74,7 @@
 #include "chrome/browser/sharing_hub/sharing_hub_features.h"
 #include "chrome/browser/signin/chrome_signin_helper.h"
 #include "chrome/browser/sync/sync_service_factory.h"
+#include "chrome/browser/tab_list/tab_list_interface.h"
 #include "chrome/browser/themes/theme_properties.h"
 #include "chrome/browser/themes/theme_service.h"
 #include "chrome/browser/themes/theme_service_factory.h"
@@ -121,6 +132,7 @@
 #include "chrome/browser/ui/side_panel/side_panel_enums.h"
 #include "chrome/browser/ui/side_panel/side_panel_registry.h"
 #include "chrome/browser/ui/side_panel/side_panel_ui.h"
+#include "chrome/browser/ui/simple_message_box.h"
 #include "chrome/browser/ui/tabs/alert/tab_alert_controller.h"
 #include "chrome/browser/ui/tabs/features.h"
 #include "chrome/browser/ui/tabs/organizer/organizer_panel_controller.h"
@@ -149,6 +161,18 @@
 #include "chrome/browser/ui/views/bookmarks/bookmark_bubble_view.h"
 #include "chrome/browser/ui/views/bookmarks/bookmark_page_action_controller.h"
 #include "chrome/browser/ui/views/bubble_anchor_util_views.h"
+#if !BUILDFLAG(IS_ANDROID)
+#include "chrome/browser/cloud_chrome/agent_control/agent_control_service.h"
+#include "chrome/browser/ui/views/cloud_chrome/agent_control_window_controller.h"
+#include "chrome/browser/ui/views/cloud_chrome/agent_notice_controller.h"
+#include "chrome/browser/ui/views/cloud_chrome/space_overview_view.h"
+#include "chrome/browser/ui/views/cloud_chrome/space_sidebar_host_view.h"
+#include "chrome/browser/ui/views/message_box_dialog.h"
+#include "chrome/browser/cloud_chrome/spaces/space_window_switcher.h"
+#include "chrome/browser/ui/views/tabs/dragging/tab_drag_controller.h"
+#include "ui/base/ime/input_method.h"
+#include "ui/base/ime/text_input_client.h"
+#endif
 #include "chrome/browser/ui/views/color_provider_browser_helper.h"
 #include "chrome/browser/ui/views/download/download_in_progress_dialog_view.h"
 #include "chrome/browser/ui/views/extensions/extension_keybinding_registry_views.h"
@@ -327,6 +351,7 @@
 #include "ui/base/ui_base_features.h"
 #include "ui/base/window_open_disposition_utils.h"
 #include "ui/color/color_id.h"
+#include "ui/compositor/compositor.h"
 #include "ui/compositor/debug_utils.h"
 #include "ui/compositor/layer.h"
 #include "ui/compositor/paint_recorder.h"
@@ -401,6 +426,8 @@
 #include "ui/aura/client/window_parenting_client.h"
 #include "ui/aura/window.h"
 #include "ui/aura/window_tree_host.h"
+#include "ui/aura/window_tree_host_platform.h"
+#include "ui/platform_window/platform_window.h"
 #endif
 
 #if BUILDFLAG(IS_WIN)
@@ -427,6 +454,16 @@ namespace {
 // The visible height of the shadow above the tabs. Clicks in this area are
 // treated as clicks to the frame, rather than clicks to the tab.
 const int kTabShadowSize = 2;
+
+#if !BUILDFLAG(IS_ANDROID)
+// Cloud Chromium Space layout: the leading-edge hover strip that peeks the
+// collapsed sidebar, and how long the pointer must rest on it first.
+constexpr int kSpaceSidebarPeekStripWidth = 6;
+constexpr base::TimeDelta kSpaceSidebarPeekDelay = base::Milliseconds(250);
+// SP-04: a tab dragged over the toolbar Spaces button opens the overview after
+// this delay, so the tab can be dropped on another Space's tile.
+constexpr base::TimeDelta kSpacesOverviewDragOpenDelay = base::Milliseconds(500);
+#endif
 
 #if BUILDFLAG(IS_CHROMEOS)
 // UMA histograms that record animation smoothness for tab loading animation.
@@ -638,6 +675,36 @@ bool ConvertedHitTest(views::View* src, views::View* dst, gfx::Point* point) {
   return dst->HitTestPoint(*point);
 }
 
+// Cloud Chromium Space layout: the hover target at the window's leading edge
+// that peeks the collapsed sidebar. It sits below the sidebar itself, so while
+// the peek overlay is open the sidebar keeps the events (and hides on leave).
+class SpaceSidebarPeekStripView : public views::View {
+  METADATA_HEADER(SpaceSidebarPeekStripView, views::View)
+
+ public:
+  SpaceSidebarPeekStripView(base::RepeatingClosure on_hover_started,
+                            base::RepeatingClosure on_hover_ended)
+      : on_hover_started_(std::move(on_hover_started)),
+        on_hover_ended_(std::move(on_hover_ended)) {
+    SetNotifyEnterExitOnChild(true);
+  }
+
+  // views::View:
+  void OnMouseEntered(const ui::MouseEvent& event) override {
+    on_hover_started_.Run();
+  }
+  void OnMouseExited(const ui::MouseEvent& event) override {
+    on_hover_ended_.Run();
+  }
+
+ private:
+  base::RepeatingClosure on_hover_started_;
+  base::RepeatingClosure on_hover_ended_;
+};
+
+BEGIN_METADATA(SpaceSidebarPeekStripView)
+END_METADATA
+
 }  // namespace
 
 #if BUILDFLAG(IS_WIN)
@@ -777,6 +844,122 @@ BrowserView::BrowserView(BrowserWindowInterface* browser)
     vertical_tab_strip_region_view_ =
         AddChildView(std::move(vertical_tab_strip_container));
 
+#if !BUILDFLAG(IS_ANDROID)
+    // Cloud Chromium Space layout (Labs -> Cloud browsing): the vertical tab
+    // strip becomes the full-height Space sidebar. The former Space selector
+    // rail is not installed; Spaces are reached through the toolbar Spaces
+    // button, its overview, Alt+S quick switching and the command bar.
+    if (g_browser_process && g_browser_process->GetFeatures() &&
+        g_browser_process->GetFeatures()->space_browser_service() &&
+        browser_->GetType() == BrowserWindowInterface::TYPE_NORMAL &&
+        cloud_chrome::IsSpaceLayoutEnabled(browser_->GetProfile())) {
+      auto* const space_service =
+          g_browser_process->GetFeatures()->space_browser_service();
+      space_sidebar_controller_ = space_service->CreateSidebarController();
+      vertical_tab_strip_region_view_->SetSpaceLayout(true);
+      cloud_chrome::spaces::SpaceWindowSwitcher* switcher =
+          space_service->window_switcher();
+      switcher->SetAdoptionVetoCallback(
+          base::BindRepeating(&TabDragController::IsActive));
+      switcher->SetWillHideCallback(base::BindRepeating(
+          [](cloud_chrome::spaces::SpaceWindowSwitcher* switcher,
+             BrowserWindowInterface* window) {
+            BrowserView* view = BrowserView::GetBrowserViewForBrowser(window);
+            if (!view || !view->GetWidget()) {
+              return;
+            }
+            cloud_chrome::views::CaptureWidgetFrame(
+                view->GetWidget(),
+                base::BindOnce(
+                    [](cloud_chrome::spaces::SpaceWindowSwitcher* switcher,
+                       base::WeakPtr<BrowserWindowInterface> window,
+                       gfx::ImageSkia image) {
+                      if (window && !image.isNull()) {
+                        switcher->SetThumbnail(window.get(), image);
+                      }
+                    },
+                    base::Unretained(switcher), window->GetWeakPtr()));
+          },
+          base::Unretained(switcher)));
+
+      // Background thumbnail capture of a hidden Space needs its compositor:
+      // hiding the native window parks it, and the spec's still-painting hidden
+      // Spaces must render for the capture to pull a frame.
+      switcher->SetWakeHiddenSpaceCallback(base::BindRepeating(
+          [](BrowserWindowInterface* window, bool visible) {
+            BrowserView* view = BrowserView::GetBrowserViewForBrowser(window);
+            if (!view || !view->GetWidget()) {
+              return;
+            }
+            if (ui::Layer* layer = view->GetWidget()->GetLayer()) {
+              if (ui::Compositor* compositor = layer->GetCompositor()) {
+                compositor->SetVisible(visible);
+              }
+            }
+          }));
+
+#if BUILDFLAG(IS_LINUX)
+      // A Space an agent holds keeps drawing after it was shown and hidden
+      // again, which Wayland would otherwise not do.
+      switcher->SetAgentDrawingCallback(base::BindRepeating(
+          [](BrowserWindowInterface* window, bool held) {
+            BrowserView* view = BrowserView::GetBrowserViewForBrowser(window);
+            aura::WindowTreeHost* host =
+                view && view->GetWidget()
+                    ? view->GetWidget()->GetNativeWindow()->GetHost()
+                    : nullptr;
+            if (host) {
+              static_cast<aura::WindowTreeHostPlatform*>(host)
+                  ->platform_window()
+                  ->SetAnswersFramesWhileHidden(held);
+            }
+          }));
+#endif
+
+      // ⌘⇧W / Ctrl+Shift+W close confirmation (spaces layout spec §5): a
+      // window-modal dialog asks before a Space with more than one tab is
+      // closed. Choosing "Close Space" closes the window through the switcher,
+      // which then reveals the most recently used Space.
+      switcher->SetCloseConfirmationCallback(base::BindRepeating(
+          [](BrowserWindowInterface* window,
+             base::OnceCallback<void(bool)> on_result) {
+            // Match the switcher's tab count (it decides whether to ask) so
+            // the dialog never names a different number.
+            int tab_count = 1;
+            if (TabListInterface* tabs = TabListInterface::From(window)) {
+              tab_count = tabs->GetTabCount();
+            }
+            BrowserView* view = BrowserView::GetBrowserViewForBrowser(window);
+            MessageBoxDialog::Show(
+                view ? view->GetNativeWindow() : gfx::NativeWindow(),
+                u"Close Space",
+                std::u16string(u"Close this Space and its ") +
+                    base::NumberToString16(tab_count) + u" tabs?",
+                chrome::MESSAGE_BOX_TYPE_QUESTION,
+                /*yes_text=*/u"Close Space", /*no_text=*/u"Cancel",
+                /*checkbox_text=*/std::u16string(),
+                base::BindOnce(
+                    [](base::OnceCallback<void(bool)> on_result,
+                       chrome::MessageBoxResult result) {
+                      std::move(on_result).Run(
+                          result == chrome::MESSAGE_BOX_RESULT_YES);
+                    },
+                    std::move(on_result)));
+          }));
+
+      // Hover peek (spaces layout spec §2): a thin leading-edge hover target
+      // that shows the collapsed sidebar as an overlay. Added just below the
+      // sidebar region so an open peek keeps receiving the pointer events.
+      space_sidebar_peek_strip_ = AddChildViewAt(
+          std::make_unique<SpaceSidebarPeekStripView>(
+              base::BindRepeating(&BrowserView::StartSpaceSidebarPeek,
+                                  weak_ptr_factory_.GetWeakPtr()),
+              base::BindRepeating(&BrowserView::CancelSpaceSidebarPeek,
+                                  weak_ptr_factory_.GetWeakPtr())),
+          GetIndexOf(vertical_tab_strip_region_view_.get()).value());
+    }
+#endif
+
     vertical_tab_strip_top_corner_ =
         AddChildView(std::make_unique<CustomFloatingCorner>(
             *this, CornerOrientation::kTopLeading,
@@ -889,9 +1072,33 @@ BrowserView::BrowserView(BrowserWindowInterface* browser)
   auto* const animation_controller = BrowserAnimationController::From(browser_);
   CHECK(animation_controller);
   animation_controller->set_browser_view(this);
+
+#if !BUILDFLAG(IS_ANDROID)
+  // Cloud Chromium agent control view: the glow, the agent cursor and the
+  // control bar of a window an agent works in. The controller adds its overlay
+  // as the last child, above the page, only while this window's Space has an
+  // agent session.
+  if (g_browser_process && g_browser_process->GetFeatures() &&
+      g_browser_process->GetFeatures()->space_browser_service()) {
+    agent_control_controller_ =
+        std::make_unique<cloud_chrome::views::AgentControlWindowController>(
+            this, browser_,
+            g_browser_process->GetFeatures()
+                ->space_browser_service()
+                ->agent_control());
+  }
+  if (space_sidebar_controller_) {
+    CreateAgentNotices();
+  }
+#endif
 }
 
 BrowserView::~BrowserView() {
+#if !BUILDFLAG(IS_ANDROID)
+  agent_control_controller_.reset();
+  agent_notice_fullscreen_subscription_ = {};
+  agent_notice_controller_.reset();
+#endif
   // Remove the layout manager to avoid dangling. This needs to be earlier than
   // other cleanups that destroy views referenced in the layout manager.
   SetLayoutManager(nullptr);
@@ -935,6 +1142,11 @@ BrowserView::~BrowserView() {
   window_scrim_view_ = nullptr;
   side_panel_content_transition_scrim_view_ = nullptr;
   vertical_tab_strip_region_view_ = nullptr;
+#if !BUILDFLAG(IS_ANDROID)
+  space_sidebar_peek_strip_ = nullptr;
+  space_peek_show_timer_.Stop();
+  spaces_overview_ = nullptr;
+#endif
   vertical_tab_strip_background_blur_backdrop_ = nullptr;
   vertical_tab_strip_top_corner_ = nullptr;
   vertical_tab_strip_bottom_corner_ = nullptr;
@@ -2349,6 +2561,12 @@ void BrowserView::ToolbarSizeChanged(bool is_animating) {
 }
 
 void BrowserView::TabDraggingStatusChanged(bool is_dragging) {
+#if !BUILDFLAG(IS_ANDROID)
+  if (!is_dragging) {
+    // SP-04: never open the overview for a hover that outlived the drag.
+    spaces_button_drag_hover_timer_.Stop();
+  }
+#endif
 #if !BUILDFLAG(IS_LINUX)
   UpdateFastResizeForContentViews(is_dragging);
 
@@ -2366,6 +2584,18 @@ void BrowserView::TabDraggingStatusChanged(bool is_dragging) {
 
 TabDragTarget* BrowserView::GetTabDragTarget(
     const gfx::Point& point_in_screen) {
+#if !BUILDFLAG(IS_ANDROID)
+  // SP-04: the Spaces overview overlays the whole window, so a drop there goes
+  // to it before any stock target; hovering the Spaces button while dragging
+  // opens the overview (spaces layout spec §5: drag onto a tile).
+  UpdateSpacesButtonDragHover(point_in_screen);
+  if (spaces_overview_) {
+    if (TabDragTarget* target =
+            spaces_overview_->GetTabDragTarget(point_in_screen)) {
+      return target;
+    }
+  }
+#endif
   if (ShouldDrawVerticalTabStrip()) {
     if (vertical_tab_strip_region_view_) {
       if (auto* target = vertical_tab_strip_region_view_->GetTabDragTarget(
@@ -2388,6 +2618,83 @@ TabDragTarget* BrowserView::GetTabDragTarget(
     return nullptr;
   }
   return &multi_contents_view_->drop_target_controller();
+}
+
+TabDragTarget* BrowserView::GetCrossSpaceTabDragTarget(
+    const gfx::Point& point_in_screen) {
+#if !BUILDFLAG(IS_ANDROID)
+  if (!vertical_tab_strip_region_view_ || !space_sidebar_controller_ ||
+      !g_browser_process || !g_browser_process->GetFeatures() ||
+      !g_browser_process->GetFeatures()->space_browser_service()) {
+    return nullptr;
+  }
+  auto* sidebar = static_cast<cloud_chrome::views::SpaceSidebarHostView*>(
+      vertical_tab_strip_region_view_->product_sidebar_view());
+  if (!sidebar) {
+    return nullptr;
+  }
+  const auto destination_space_id =
+      sidebar->SpaceIdAtPointInScreen(point_in_screen);
+  if (!destination_space_id) {
+    return nullptr;
+  }
+  auto* service = g_browser_process->GetFeatures()->space_browser_service();
+  if (browser_->GetType() != BrowserWindowInterface::TYPE_NORMAL ||
+      !service->registry()->GetProfile(*destination_space_id)) {
+    return nullptr;
+  }
+  return sidebar->GetCrossSpaceTabDragTarget(point_in_screen);
+#else
+  return nullptr;
+#endif
+}
+
+TabDragTarget* BrowserView::GetCrossSpaceTabDragTargetForSidebar() {
+#if !BUILDFLAG(IS_ANDROID)
+  if (!IsRegisteredLocalSpaceWindow() || !vertical_tab_strip_region_view_ ||
+      !space_sidebar_controller_ || !g_browser_process ||
+      !g_browser_process->GetFeatures() ||
+      !g_browser_process->GetFeatures()->space_browser_service()) {
+    return nullptr;
+  }
+  auto* sidebar = static_cast<cloud_chrome::views::SpaceSidebarHostView*>(
+      vertical_tab_strip_region_view_->product_sidebar_view());
+  return sidebar ? sidebar->GetCrossSpaceTabDragTargetForSidebar() : nullptr;
+#else
+  return nullptr;
+#endif
+}
+
+bool BrowserView::IsPointInVisibleCrossSpaceSidebarBounds(
+    const gfx::Point& point_in_screen) const {
+#if !BUILDFLAG(IS_ANDROID)
+  if (!vertical_tab_strip_region_view_ || !space_sidebar_controller_ ||
+      !IsRegisteredLocalSpaceWindow()) {
+    return false;
+  }
+  auto* sidebar = static_cast<cloud_chrome::views::SpaceSidebarHostView*>(
+      vertical_tab_strip_region_view_->product_sidebar_view());
+  return sidebar && sidebar->IsPointInVisibleSidebarBounds(point_in_screen);
+#else
+  return false;
+#endif
+}
+
+bool BrowserView::IsRegisteredLocalSpaceWindow() const {
+#if !BUILDFLAG(IS_ANDROID)
+  if (!browser_ || browser_->GetType() != BrowserWindowInterface::TYPE_NORMAL ||
+      !g_browser_process || !g_browser_process->GetFeatures() ||
+      !g_browser_process->GetFeatures()->space_browser_service()) {
+    return false;
+  }
+  auto* service = g_browser_process->GetFeatures()->space_browser_service();
+  // SP-05: only this window's own Space counts. A second Space window of a
+  // local-Space profile is a window-scoped Space, not the local Space itself.
+  const auto space_id = service->GetLocalSpaceForWindow(browser_);
+  return space_id && space_id->starts_with("local-");
+#else
+  return false;
+#endif
 }
 
 #if BUILDFLAG(IS_CHROMEOS)
@@ -3146,6 +3453,13 @@ content::KeyboardEventProcessingResult BrowserView::PreHandleKeyboardEvent(
                : content::KeyboardEventProcessingResult::NOT_HANDLED;
   }
 #endif  // BUILDFLAG(IS_CHROMEOS)
+
+#if !BUILDFLAG(IS_ANDROID)
+  if (event.GetType() == blink::WebInputEvent::Type::kRawKeyDown &&
+      HandleSpaceLayoutAccelerator(accelerator)) {
+    return content::KeyboardEventProcessingResult::HANDLED;
+  }
+#endif
 
   content::KeyboardEventProcessingResult result =
       browser_widget_->PreHandleKeyboardEvent(event);
@@ -4106,6 +4420,11 @@ void BrowserView::OnWidgetActivationChanged(views::Widget* widget,
                                             bool active) {
   if (browser_->GetWindow()) {
     if (active) {
+#if !BUILDFLAG(IS_ANDROID)
+      if (space_sidebar_controller_) {
+        space_sidebar_controller_->SelectActivatedWindow(browser_.get());
+      }
+#endif
       if (restore_focus_on_activation_.has_value() &&
           restore_focus_on_activation_.value()) {
         restore_focus_on_activation_ = false;
@@ -4411,8 +4730,20 @@ void BrowserView::GetAccessiblePanes(std::vector<views::View*>* panes) {
         toolbar_->location_bar_view()->permission_dashboard_view());
   }
 
+#if !BUILDFLAG(IS_ANDROID)
+  // First as well: it is announced with "Press F6 to type it", and a password
+  // must not land in the address bar instead.
+  if (agent_notice_controller_ && agent_notice_controller_->secure_pane()) {
+    panes->push_back(agent_notice_controller_->secure_pane());
+  }
+#endif
   panes->push_back(
       ToolbarButtonProvider::From(browser_)->GetAsAccessiblePaneView());
+#if !BUILDFLAG(IS_ANDROID)
+  if (agent_notice_controller_ && agent_notice_controller_->accessible_pane()) {
+    panes->push_back(agent_notice_controller_->accessible_pane());
+  }
+#endif
   if (horizontal_tab_strip_region_view_) {
     panes->push_back(horizontal_tab_strip_region_view_);
   }
@@ -4496,6 +4827,14 @@ bool BrowserView::RotatePaneFocusFromView(views::View* focused_view,
     // clear and not mangled up with wrapping.
     return enable_wrapping;
   }
+
+#if !BUILDFLAG(IS_ANDROID)
+  // Wherever the focus is, the first F6 for a question goes to its card.
+  if (forward && agent_notice_controller_ &&
+      agent_notice_controller_->FocusNewSecretCard()) {
+    return enable_wrapping;
+  }
+#endif
 
   return views::WidgetDelegate::RotatePaneFocusFromView(focused_view, forward,
                                                         enable_wrapping);
@@ -4817,6 +5156,32 @@ void BrowserView::Layout(PassKey) {
   }
 
   LayoutSuperclass<views::View>(this);
+#if !BUILDFLAG(IS_ANDROID)
+  if (spaces_overview_) {
+    spaces_overview_->SetBoundsRect(GetLocalBounds());
+    if (views::View* spaces_button =
+            toolbar_ ? toolbar_->spaces_button() : nullptr) {
+      spaces_overview_->SetCloseButtonAnchor(views::View::ConvertRectToTarget(
+          spaces_button->parent(), spaces_overview_, spaces_button->bounds()));
+    }
+  }
+  if (space_sidebar_peek_strip_) {
+    UpdateSpaceSidebarPeek();
+  }
+  if (agent_notice_controller_) {
+    if (!agent_notice_fullscreen_subscription_) {
+      if (ExclusiveAccessManager* manager =
+              ExclusiveAccessManager::From(browser_)) {
+        agent_notice_fullscreen_subscription_ =
+            manager->fullscreen_controller()->RegisterOnFullscreenStateChanged(
+                base::BindRepeating(
+                    &cloud_chrome::views::AgentNoticeController::ScheduleUpdate,
+                    base::Unretained(agent_notice_controller_.get())));
+      }
+    }
+    agent_notice_controller_->Place();
+  }
+#endif
 
   // TODO(jamescook): Why was this in the middle of layout code?
   toolbar_->location_bar()->UpdateFocusBehavior(IsToolbarVisible());
@@ -5169,6 +5534,11 @@ const views::View* BrowserView::GetViewByElementId(
 // BrowserView, ui::AcceleratorTarget overrides:
 
 bool BrowserView::AcceleratorPressed(const ui::Accelerator& accelerator) {
+#if !BUILDFLAG(IS_ANDROID)
+  if (HandleSpaceLayoutAccelerator(accelerator)) {
+    return true;
+  }
+#endif
 #if BUILDFLAG(IS_MAC)
   // Forward accelerators to ExclusiveAccessManager to handle Esc press-and-hold
   // fullscreen exit when native UI has focus on macOS (crbug.com/460745767).
@@ -5715,6 +6085,28 @@ void BrowserView::LoadAccelerators() {
         accelerator, ui::AcceleratorManager::kNormalPriority, this);
   }
 
+#if !BUILDFLAG(IS_ANDROID)
+  // Cloud Chromium Space layout shortcuts, only while Spaces are on.
+  if (IsSpaceLayout()) {
+    std::vector<ui::Accelerator> space_accelerators = {
+        ui::Accelerator(ui::VKEY_S, ui::EF_ALT_DOWN),
+        ui::Accelerator(ui::VKEY_S, ui::EF_ALT_DOWN | ui::EF_SHIFT_DOWN),
+    };
+#if !BUILDFLAG(IS_MAC)
+    // Ctrl+Alt+B toggles the sidebar. On macOS Cmd+Opt+B stays Bookmark
+    // Manager; the upstream Cmd+Shift+L collapse shortcut applies there.
+    space_accelerators.emplace_back(ui::VKEY_B,
+                                    ui::EF_CONTROL_DOWN | ui::EF_ALT_DOWN);
+#endif
+    for (const ui::Accelerator& accelerator : space_accelerators) {
+      if (!accelerator_table_.contains(accelerator)) {
+        focus_manager->RegisterAccelerator(
+            accelerator, ui::AcceleratorManager::kNormalPriority, this);
+      }
+    }
+  }
+#endif
+
 #if BUILDFLAG(IS_MAC)
   // Register the Esc accelerators (both press and release) to ensure they are
   // sent to the ExclusiveAccessManager for press-and-hold fullscreen exit.
@@ -5740,6 +6132,264 @@ void BrowserView::LoadAccelerators() {
   }
 #endif
 }
+
+#if !BUILDFLAG(IS_ANDROID)
+bool BrowserView::IsSpaceLayout() const {
+  return vertical_tab_strip_region_view_ &&
+         vertical_tab_strip_region_view_->space_layout();
+}
+
+void BrowserView::CreateAgentNotices() {
+  auto* const service =
+      g_browser_process->GetFeatures()->space_browser_service();
+  cloud_chrome::views::AgentNoticeController::Delegate delegate;
+  delegate.spaces_button = base::BindRepeating(
+      [](BrowserView* view) -> views::View* {
+        return view->toolbar_ ? view->toolbar_->spaces_button() : nullptr;
+      },
+      base::Unretained(this));
+  delegate.toolbar = base::BindRepeating(
+      [](BrowserView* view) -> views::View* { return view->toolbar_; },
+      base::Unretained(this));
+  delegate.page_fullscreen = base::BindRepeating(
+      [](BrowserView* view) {
+        ExclusiveAccessManager* manager =
+            ExclusiveAccessManager::From(view->browser_);
+        return manager && manager->fullscreen_controller()
+                              ->IsWindowFullscreenForTabOrPending();
+      },
+      base::Unretained(this));
+  delegate.window_fullscreen = base::BindRepeating(
+      [](BrowserView* view) { return view->IsFullscreen(); },
+      base::Unretained(this));
+  delegate.overview_open = base::BindRepeating(
+      [](BrowserView* view) { return !!view->spaces_overview_; },
+      base::Unretained(this));
+  delegate.show_overview = base::BindRepeating(
+      [](BrowserView* view) {
+        if (!view->spaces_overview_) {
+          view->ToggleSpacesOverview();
+        }
+      },
+      base::Unretained(this));
+  delegate.focus_page = base::BindRepeating(
+      [](BrowserView* view) {
+        if (views::View* contents = view->GetContentsView()) {
+          contents->RequestFocus();
+        }
+      },
+      base::Unretained(this));
+  agent_notice_controller_ =
+      std::make_unique<cloud_chrome::views::AgentNoticeController>(
+          this, browser_, service->agent_notices(), service->window_switcher(),
+          std::move(delegate));
+}
+
+void BrowserView::OnFindBarBoundsForAgentNotices(
+    const gfx::Rect& screen_bounds) {
+  if (agent_notice_controller_) {
+    agent_notice_controller_->SetFindBarBounds(screen_bounds);
+  }
+}
+
+void BrowserView::EnsureSpacesOverview() {
+  if (spaces_overview_ || !IsSpaceLayout()) {
+    return;
+  }
+  auto* service = g_browser_process->GetFeatures()->space_browser_service();
+  if (!service) {
+    return;
+  }
+  spaces_overview_ = AddChildView(
+      std::make_unique<cloud_chrome::views::SpaceOverviewView>(
+          browser_.get(), service->window_switcher(),
+          base::BindOnce(&BrowserView::CloseSpacesOverview,
+                         weak_ptr_factory_.GetWeakPtr())));
+  spaces_overview_->SetBoundsRect(GetLocalBounds());
+  if (views::View* spaces_button =
+          toolbar_ ? toolbar_->spaces_button() : nullptr) {
+    spaces_overview_->SetCloseButtonAnchor(views::View::ConvertRectToTarget(
+        spaces_button->parent(), spaces_overview_, spaces_button->bounds()));
+  }
+  // The notices go while it is open: it shows the marks itself.
+  if (agent_notice_controller_) {
+    agent_notice_controller_->Update();
+  }
+}
+
+void BrowserView::CloseSpacesOverview() {
+  if (!spaces_overview_) {
+    return;
+  }
+  // Removed asynchronously: this runs from inside the overview's own
+  // callbacks.
+  views::View* overview = spaces_overview_.get();
+  spaces_overview_ = nullptr;
+  overview->SetVisible(false);
+  if (agent_notice_controller_) {
+    agent_notice_controller_->ScheduleUpdate();
+  }
+  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE, base::BindOnce(
+                     [](base::WeakPtr<BrowserView> view, views::View* overview) {
+                       if (view && overview->parent() == view.get()) {
+                         view->RemoveChildViewT(overview);
+                       }
+                     },
+                     weak_ptr_factory_.GetWeakPtr(), overview));
+  if (views::View* contents = GetContentsView();
+      contents && GetWidget() && GetWidget()->IsActive()) {
+    contents->RequestFocus();
+  }
+}
+
+void BrowserView::ToggleSpacesOverview() {
+  if (spaces_overview_) {
+    spaces_overview_->Cancel();
+    return;
+  }
+  EnsureSpacesOverview();
+  if (spaces_overview_) {
+    spaces_overview_->Open(/*animate=*/true);
+  }
+}
+
+void BrowserView::UpdateSpacesButtonDragHover(
+    const gfx::Point& point_in_screen) {
+  ToolbarButton* spaces_button =
+      toolbar_ ? toolbar_->spaces_button() : nullptr;
+  const bool hovering =
+      IsSpaceLayout() && !spaces_overview_ && TabDragController::IsActive() &&
+      spaces_button && spaces_button->GetVisible() &&
+      spaces_button->GetBoundsInScreen().Contains(point_in_screen);
+  if (!hovering) {
+    spaces_button_drag_hover_timer_.Stop();
+    return;
+  }
+  if (!spaces_button_drag_hover_timer_.IsRunning()) {
+    spaces_button_drag_hover_timer_.Start(
+        FROM_HERE, kSpacesOverviewDragOpenDelay,
+        base::BindOnce(&BrowserView::OpenSpacesOverviewForTabDrag,
+                       weak_ptr_factory_.GetWeakPtr()));
+  }
+}
+
+void BrowserView::OpenSpacesOverviewForTabDrag() {
+  // The timer can outlive the drag when a window that never took part in it is
+  // not notified by TabDraggingStatusChanged(false); re-check the drag here so a
+  // finished drag cannot open the overview.
+  if (!IsSpaceLayout() || spaces_overview_ ||
+      !TabDragController::IsActive()) {
+    return;
+  }
+  EnsureSpacesOverview();
+  if (spaces_overview_) {
+    // No zoom: the drag is still in progress and the tab keeps its drag image.
+    spaces_overview_->Open(/*animate=*/false);
+  }
+}
+
+void BrowserView::StartSpaceSidebarPeek() {
+  // Only while the Space layout sidebar is collapsed (and not fullscreen);
+  // `UpdateSpaceSidebarPeek()` keeps the strip invisible otherwise.
+  if (!IsSpaceLayout() || !space_sidebar_peek_strip_ ||
+      !space_sidebar_peek_strip_->GetVisible()) {
+    return;
+  }
+  if (vertical_tab_strip_region_view_->space_peek_active() ||
+      space_peek_show_timer_.IsRunning()) {
+    return;
+  }
+  space_peek_show_timer_.Start(
+      FROM_HERE, kSpaceSidebarPeekDelay,
+      base::BindOnce(&VerticalTabStripRegionView::ShowSpacePeek,
+                     base::Unretained(vertical_tab_strip_region_view_.get())));
+}
+
+void BrowserView::CancelSpaceSidebarPeek() {
+  space_peek_show_timer_.Stop();
+}
+
+void BrowserView::UpdateSpaceSidebarPeek() {
+  if (!space_sidebar_peek_strip_ || !vertical_tab_strip_region_view_) {
+    return;
+  }
+
+  auto* const controller =
+      tabs::VerticalTabStripStateController::From(browser_.get());
+  const bool collapsed = controller && controller->IsCollapsed();
+  const bool show_strip =
+      IsSpaceLayout() && collapsed && browser_widget_ &&
+      !IsFullscreen() && !IsSpacesOverviewOpen();
+
+  if (!show_strip) {
+    CancelSpaceSidebarPeek();
+    if (vertical_tab_strip_region_view_->space_peek_active()) {
+      vertical_tab_strip_region_view_->HideSpacePeek();
+    }
+  }
+
+  space_sidebar_peek_strip_->SetBoundsRect(
+      gfx::Rect(0, 0, kSpaceSidebarPeekStripWidth, height()));
+  // While the peek overlay is open the sidebar itself keeps the pointer
+  // events; the strip sits below it (see construction).
+  space_sidebar_peek_strip_->SetVisible(show_strip &&
+                                        !vertical_tab_strip_region_view_->space_peek_active());
+  if (vertical_tab_strip_region_view_->space_peek_active()) {
+    // Overlay the expanded sidebar above the contents without relaying them
+    // out: only this region's bounds change here, after the proposed layout.
+    vertical_tab_strip_region_view_->SetBoundsRect(
+        gfx::Rect(0, 0,
+                  std::max(
+                      vertical_tab_strip_region_view_->uncollapsed_width(), 0),
+                  height()));
+  }
+}
+
+bool BrowserView::HandleSpaceLayoutAccelerator(
+    const ui::Accelerator& accelerator) {
+  if (!IsSpaceLayout() ||
+      accelerator.key_state() != ui::Accelerator::KeyState::PRESSED) {
+    return false;
+  }
+  const int modifiers = accelerator.modifiers() &
+                        (ui::EF_SHIFT_DOWN | ui::EF_CONTROL_DOWN |
+                         ui::EF_ALT_DOWN | ui::EF_COMMAND_DOWN);
+  if (accelerator.key_code() == ui::VKEY_S &&
+      (modifiers == ui::EF_ALT_DOWN ||
+       modifiers == (ui::EF_ALT_DOWN | ui::EF_SHIFT_DOWN))) {
+#if BUILDFLAG(IS_MAC)
+    // Option+S types a character on macOS. Leave it to a focused text field
+    // unless a quick switch is already running.
+    if (!spaces_overview_ && GetWidget() && GetWidget()->GetInputMethod()) {
+      ui::TextInputClient* client =
+          GetWidget()->GetInputMethod()->GetTextInputClient();
+      if (client && client->GetTextInputType() != ui::TEXT_INPUT_TYPE_NONE) {
+        return false;
+      }
+    }
+#endif
+    EnsureSpacesOverview();
+    if (!spaces_overview_) {
+      return false;
+    }
+    spaces_overview_->StartOrAdvanceQuickSwitch(
+        (modifiers & ui::EF_SHIFT_DOWN) != 0);
+    return true;
+  }
+#if !BUILDFLAG(IS_MAC)
+  if (accelerator.key_code() == ui::VKEY_B &&
+      modifiers == (ui::EF_CONTROL_DOWN | ui::EF_ALT_DOWN)) {
+    if (auto* controller =
+            tabs::VerticalTabStripStateController::From(browser_.get())) {
+      controller->RequestCollapse(!controller->IsCollapsed());
+      return true;
+    }
+  }
+#endif
+  return false;
+}
+#endif  // !BUILDFLAG(IS_ANDROID)
 
 int BrowserView::GetCommandIDForAppCommandID(int app_command_id) const {
 #if BUILDFLAG(IS_WIN)

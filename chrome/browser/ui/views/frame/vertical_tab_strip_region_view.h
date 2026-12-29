@@ -24,12 +24,14 @@
 #include "chrome/browser/ui/views/tabs/organizer/organizer_panel_host.h"
 #include "chrome/browser/ui/views/tabs/shared/drop_arrow.h"
 #include "chrome/browser/ui/views/tabs/vertical/vertical_tab_strip_expand_on_hover_lock.h"
+#include "components/prefs/pref_change_registrar.h"
 #include "components/tabs/public/tab_interface.h"
 #include "ui/base/interaction/element_tracker.h"
 #include "ui/base/metadata/metadata_header_macros.h"
 #include "ui/events/event_handler.h"
 #include "ui/gfx/geometry/point.h"
 #include "ui/views/accessible_pane_view.h"
+#include "ui/views/controls/button/button.h"
 #include "ui/views/controls/resize_area_delegate.h"
 #include "ui/views/focus/focus_manager.h"
 #include "ui/views/layout/delegating_layout_manager.h"
@@ -79,6 +81,49 @@ class VerticalTabStripRegionView final
 
   VerticalTabStripBottomContainer* GetBottomContainer() {
     return bottom_button_container_;
+  }
+
+  // Installs browser-owned product navigation immediately before the native
+  // tab strip. The region owns the view after this call; passing null removes
+  // it. Product ownership and Space/window activation remain outside this
+  // generic vertical-tab container.
+  void SetProductSidebarView(std::unique_ptr<views::View> view);
+
+  // Cloud Chromium Space layout: a collapsed sidebar is hidden entirely
+  // (zero width, no icon rail) and pinned tabs form a 4-column tile grid.
+  void SetSpaceLayout(bool space_layout);
+  bool space_layout() const { return space_layout_; }
+  int GetCollapsedWidth() const {
+    return space_layout_ ? 0 : tabs::kVerticalTabStripCollapsedWidth;
+  }
+
+  // Cloud Chromium Space layout: hovering the window's left edge while the
+  // sidebar is collapsed peeks it as an overlay above the contents. The
+  // sidebar is widened over the contents by BrowserView; the window layout
+  // (including the contents) does not change. There is no animation, so a
+  // Reduce Motion setting has nothing to skip.
+  void ShowSpacePeek();
+  void HideSpacePeek();
+  bool space_peek_active() const { return space_peek_active_; }
+
+  // Returns the installed product-owned view, if any.
+  views::View* product_sidebar_view() const { return product_sidebar_view_; }
+  views::View* product_sidebar_view_for_testing() const {
+    return product_sidebar_view_;
+  }
+
+  // Cloud Chromium Space layout only. The header button (shown while cloud
+  // browsing is on) opens the in-window status page
+  // (chrome://cloud-chrome-status); the hint is the dismissible first-run card
+  // shown until dismissed once (local state).
+  views::View* cloud_status_button_for_testing() const {
+    return cloud_status_button_.get();
+  }
+  views::View* cloud_status_hint_for_testing() const {
+    return cloud_status_hint_.get();
+  }
+  views::View* cloud_status_hint_dismiss_for_testing() const {
+    return cloud_status_hint_dismiss_.get();
   }
 
   bool IsPositionInWindowCaption(const gfx::Point& point) override;
@@ -236,10 +281,28 @@ class VerticalTabStripRegionView final
   double organizer_panel_show_percent_ = 0.0;
 
   raw_ptr<views::View> content_area_view_ = nullptr;
+  // Cloud Chromium Space layout helpers: header button and first-run hint.
+  void EnsureCloudStatusViews();
+  void UpdateCloudStatusButton();
+  void UpdateSpaceTabStripFlex();
+  void OpenCloudStatusPage();
+  void DismissCloudStatusHint();
+
   raw_ptr<VerticalTabStripTopContainer> top_button_container_ = nullptr;
   raw_ptr<views::Separator> top_button_separator_ = nullptr;
+  raw_ptr<views::View> product_sidebar_view_ = nullptr;
+  bool space_layout_ = false;
+  bool space_peek_active_ = false;
   raw_ptr<VerticalTabStripBottomContainer> bottom_button_container_ = nullptr;
   raw_ptr<views::View> gemini_button_ = nullptr;
+  // Cloud Chromium Space layout only: the status button (owned by the top
+  // container) and the dismissible first-run hint card. Created lazily by
+  // SetSpaceLayout(true).
+  raw_ptr<views::View> cloud_status_hint_ = nullptr;
+  raw_ptr<views::View> cloud_status_hint_dismiss_ = nullptr;
+  raw_ptr<views::Button> cloud_status_button_ = nullptr;
+  PrefChangeRegistrar cloud_pref_registrar_;
+  PrefChangeRegistrar cloud_machines_registrar_;
   raw_ptr<views::ResizeArea> resize_area_ = nullptr;
   raw_ptr<ShadowFrameView> shadow_frame_ = nullptr;
   int resize_area_width_;

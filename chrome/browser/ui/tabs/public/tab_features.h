@@ -399,6 +399,10 @@ class ChromeFilterNavigationObserver;
 class FilterUiController;
 }  // namespace multistep_filter
 
+namespace cloud_chrome {
+class CloudTabChip;
+}  // namespace cloud_chrome
+
 namespace tabs {
 
 class ChildTabAlertHelper;
@@ -447,6 +451,10 @@ class TabFeatures {
 
   static ui::UserDataFactoryWithOwner<TabInterface>&
   GetUserDataFactoryForTesting();
+
+  cloud_chrome::CloudTabChip* cloud_tab_chip() {
+    return cloud_tab_chip_.get();
+  }
 
  private:
   bool initialized_ = false;
@@ -540,6 +548,8 @@ class TabFeatures {
   // Responsible for managing all page actions of a tab. Other controllers
   // interact with this to have their feature's page action shown.
   std::unique_ptr<page_actions::PageActionController> page_action_controller_;
+  // CloudChromium: reads `page_action_controller_`, so declared after it.
+  std::unique_ptr<cloud_chrome::CloudTabChip> cloud_tab_chip_;
 
   // Responsible for managing the "Manage Passwords" page action.
   std::unique_ptr<ManagePasswordsPageActionController>

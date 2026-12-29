@@ -2,6 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include "chrome/browser/ui/browser_window/public/profile_browser_collection.h"
+#include "chrome/browser/cloud_chrome/spaces/space_browser_service.h"
 #include "chrome/browser/ui/views/profiles/profile_menu_view.h"
 
 #include <algorithm>
@@ -10,6 +12,9 @@
 #include <utility>
 
 #include "ash/constants/web_app_id_constants.h"
+#include "base/strings/string_number_conversions.h"
+#include "base/strings/strcat.h"
+#include "base/strings/escape.h"
 #include "base/check.h"
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
@@ -23,6 +28,7 @@
 #include "chrome/app/chrome_command_ids.h"
 #include "chrome/app/vector_icons/vector_icons.h"
 #include "chrome/browser/browser_process.h"
+#include "chrome/common/pref_names.h"
 #include "chrome/browser/enterprise/browser_management/browser_management_service.h"
 #include "chrome/browser/enterprise/browser_management/management_service_factory.h"
 #include "chrome/browser/enterprise/util/managed_browser_utils.h"
@@ -753,6 +759,12 @@ ProfileMenuView::GetIdentitySectionParams(const ProfileAttributesEntry& entry) {
   switch (signin_util::GetSignedInState(identity_manager)) {
     case signin_util::SignedInState::kSignedOut:
     case signin_util::SignedInState::kWebOnlySignedIn: {
+      // Cloud Chromium: Google sign-in is not offered, so the profile menu
+      // has no sign-in or sync promo. The avatar button and the profile
+      // switcher stay.
+      if (!profile().GetPrefs()->GetBoolean(prefs::kSigninAllowed)) {
+        break;
+      }
       if (!signin::CanOfferSignInForPromos(profile())) {
         break;
       }
@@ -987,6 +999,45 @@ void ProfileMenuView::BuildCustomizeProfileButton() {
           : vector_icons::kEditChromeRefreshOldIcon);
 }
 
+// Cloud Chromium: says whether local agents can use this profile, and opens
+// the list in Settings. It changes nothing itself, so that there is one place
+// with the warning.
+void ProfileMenuView::MaybeBuildCloudChromeAgentsButton() {
+  PrefService* local_state = g_browser_process->local_state();
+  if (!local_state->FindPreference(prefs::kCloudChromeLocalAgentEnabled) ||
+      !local_state->GetBoolean(prefs::kCloudChromeLocalAgentEnabled)) {
+    return;
+  }
+  const ProfileAttributesEntry* entry =
+      g_browser_process->profile_manager()
+          ->GetProfileAttributesStorage()
+          .GetProfileAttributesWithPath(profile().GetPath());
+  if (!entry || entry->IsOmitted() || entry->IsEphemeral()) {
+    return;
+  }
+  AddFeatureButton(
+      entry->AreLocalAgentsAllowed() ? u"Agents can use this profile: On"
+                                     : u"Agents can use this profile: Off",
+      base::BindRepeating(
+          [](ProfileMenuView* view) {
+            if (view->perform_menu_actions()) {
+              // The list is far down the page, which scrolls to the switch of
+              // the profile named here.
+              chrome::ShowSettingsSubPage(
+                  &view->browser(),
+                  base::StrCat(
+                      {"labs?localAgents=",
+                       base::EscapeQueryParamValue(
+                           view->profile().GetPath().BaseName().AsUTF8Unsafe(),
+                           /*use_plus=*/false)}));
+            }
+          },
+          base::Unretained(this)),
+      features::IsRoundedIconsEnabled()
+          ? vector_icons::kSettingsIcon
+          : vector_icons::kSettingsChromeRefreshOldIcon);
+}
+
 void ProfileMenuView::MaybeBuildChromeAccountSettingsButton() {
   CHECK(!profile().IsGuestSession());
 
@@ -1123,6 +1174,15 @@ void ProfileMenuView::MaybeBuildManageGoogleAccountButton() {
 }
 
 void ProfileMenuView::MaybeBuildCloseBrowsersButton() {
+  // Cloud Chromium: the agents' Spaces no one has looked at are not windows
+  // the person knows of, but this button closes them, so it names them.
+  int agent_count = 0;
+  ProfileBrowserCollection::GetForProfile(&profile())->ForEach(
+      [&](BrowserWindowInterface* window) {
+        agent_count +=
+            cloud_chrome::spaces::SpaceBrowserService::IsAgentOnlyWindow(window);
+        return true;
+      });
   const int window_count = CountBrowsersFor(&profile());
   base::RepeatingClosure callback = base::BindRepeating(
       &ProfileMenuView::OnExitProfileButtonClicked, base::Unretained(this));
@@ -1153,9 +1213,20 @@ void ProfileMenuView::MaybeBuildCloseBrowsersButton() {
     }
   }
 
+  std::u16string title =
+      l10n_util::GetPluralStringFUTF16(button_title_id, window_count);
+  if (agent_count) {
+    // Short, so that the menu shows all of it.
+    const int theirs = window_count - agent_count;
+    title = base::StrCat(
+        {u"Close ",
+         theirs == 1 ? std::u16string(u"profile")
+                     : base::NumberToString16(theirs) + u" windows",
+         u" and ", base::NumberToString16(agent_count),
+         agent_count == 1 ? u" agent Space" : u" agent Spaces"});
+  }
   AddFeatureButton(
-      l10n_util::GetPluralStringFUTF16(button_title_id, window_count),
-      std::move(callback),
+      title, std::move(callback),
       features::IsRoundedIconsEnabled()
           ? vector_icons::kCloseIcon
           : vector_icons::kCloseChromeRefreshOldIcon);
@@ -1209,6 +1280,7 @@ void ProfileMenuView::BuildFeatureButtons() {
   BuildAutofillSettingsButton();
   MaybeBuildManageGoogleAccountButton();
   BuildCustomizeProfileButton();
+  MaybeBuildCloudChromeAgentsButton();
   (!identity_manager ||
    !identity_manager->HasPrimaryAccount(signin::ConsentLevel::kSync))
       ? MaybeBuildChromeAccountSettingsButton()

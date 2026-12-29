@@ -8,8 +8,10 @@
 #include <string>
 
 #include "chrome/browser/themes/theme_properties.h"
+#include "chrome/browser/ui/color/chrome_color_id.h"
 #include "chrome/browser/ui/layout_constants.h"
 #include "chrome/browser/ui/views/frame/browser_frame_view.h"
+#include "chrome/browser/ui/views/tabs/common/pinned_tab_container_view.h"
 #include "chrome/browser/ui/views/tabs/common/tab_collection_node.h"
 #include "chrome/browser/ui/views/tabs/common/tab_strip_collection_controller.h"
 #include "chrome/browser/ui/views/tabs/common/tab_view.h"
@@ -17,6 +19,7 @@
 #include "third_party/skia/include/core/SkPath.h"
 #include "third_party/skia/include/core/SkRRect.h"
 #include "ui/base/theme_provider.h"
+#include "ui/color/color_provider.h"
 #include "ui/gfx/canvas.h"
 #include "ui/gfx/geometry/skia_conversions.h"
 #include "ui/gfx/scoped_canvas.h"
@@ -92,6 +95,22 @@ void VerticalTabStyleViews::PaintTab(gfx::Canvas* canvas) const {
   } else {
     PaintTabBackgroundFill(canvas, GetSelectionState(),
                            delegate_->IsHoverAnimationActive(), std::nullopt);
+  }
+
+  // The Space sidebar outlines the selected tab's pill. Pinned tiles already
+  // have their own border.
+  const views::View* view = delegate_->GetView();
+  if (delegate_->IsActive() && !delegate_->IsPinned() &&
+      IsInSpaceSidebar(view)) {
+    gfx::RectF bounds(view->GetLocalBounds());
+    bounds.Inset(0.5f);
+    cc::PaintFlags flags;
+    flags.setAntiAlias(true);
+    flags.setStyle(cc::PaintFlags::kStroke_Style);
+    flags.setStrokeWidth(1);
+    flags.setColor(
+        view->GetColorProvider()->GetColor(kColorVerticalTabPinnedOutline));
+    canvas->DrawRoundRect(bounds, GetCornerRadius() - 0.5f, flags);
   }
 }
 
@@ -217,8 +236,12 @@ TabStyle::TabSelectionState VerticalTabStyleViews::GetSelectionState() const {
 }
 
 SkScalar VerticalTabStyleViews::GetCornerRadius() const {
+  const int radius =
+      !delegate_->IsPinned() && IsInSpaceSidebar(delegate_->GetView())
+          ? kSpaceTabHeight / 2
+          : GetLayoutConstant(LayoutConstant::kVerticalTabCornerRadius);
   return SkIntToScalar(
-      GetLayoutConstant(LayoutConstant::kVerticalTabCornerRadius) +
+      radius +
       (delegate_->IsSplit() ? delegate_->GetView()->GetInsets().height() : 0));
 }
 

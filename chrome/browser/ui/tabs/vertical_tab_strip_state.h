@@ -20,6 +20,12 @@ inline constexpr int kVerticalTabStripCollapseSnapWidth =
     (kVerticalTabStripUncollapsedMinWidth + kVerticalTabStripCollapsedWidth) /
     2;
 
+// The Cloud Chromium Space layout sidebar drags between these widths
+// (spaces layout spec §1). They also clamp a width restored for the window
+// from the session, so the per-Space value can never fall out of range.
+inline constexpr int kSpaceSidebarMinWidth = 200;
+inline constexpr int kSpaceSidebarMaxWidth = 360;
+
 // Per-window state for the vertical tab strip.
 struct VerticalTabStripState {
   // Whether the vertical tab strip is collapsed.

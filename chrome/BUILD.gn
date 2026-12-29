@@ -41,6 +41,7 @@ if (is_android) {
 } else if (is_linux || is_chromeos) {
   import("//build/linux/extract_symbols.gni")
   import("//build/linux/strip_binary.gni")
+  import("//build/util/branding.gni")
 } else if (is_mac) {
   import("//build/apple/compile_entitlements.gni")
   import("//build/apple/compile_plist.gni")
@@ -142,9 +143,8 @@ if (!is_android && !is_mac) {
     data_deps = [ ":chrome_initial" ]
 
     # Do not add any more deps or data_deps to group("chrome").
-    # Because chrome_initial sets its output name to "chrome", running commands
-    # such as `ninja chrome` causes chrome_initial to be built instead. All
-    # deps and data_deps should be added to the chrome_initial target instead.
+    # Because chrome_initial outputs the product executable name, all deps and
+    # data_deps should be added to the chrome_initial target instead.
     # Targets added here can only be built by explicitly using //chrome:chrome.
     # Windows-only deps are OK because chrome_initial uses initialexe/chrome as
     # the output name for that platform.
@@ -158,7 +158,7 @@ if (!is_android && !is_mac) {
   if (is_win) {
     _chrome_output_name = "initialexe/chrome"
   } else {
-    _chrome_output_name = "chrome"
+    _chrome_output_name = chrome_product_full_name
   }
 
   executable("chrome_initial") {
@@ -710,11 +710,6 @@ if (is_win) {
     outputs = [ "{{bundle_resources_dir}}/{{source_file_part}}" ]
   }
 
-  bundle_data("chrome_asset_catalog") {
-    sources = [ "app/theme/$branding_path_component/mac/Assets.car" ]
-    outputs = [ "{{bundle_resources_dir}}/{{source_file_part}}" ]
-  }
-
   bundle_data("chrome_resources") {
     sources = [
       "$root_out_dir/$chrome_mac_bundle_id.manifest",
@@ -724,7 +719,6 @@ if (is_win) {
     public_deps = [
       ":chrome_app_icon",
       ":chrome_app_strings",
-      ":chrome_asset_catalog",
       "//components/policy:chrome_manifest_bundle",
     ]
   }
@@ -959,7 +953,6 @@ if (is_win) {
     info_plist_target = ":chrome_helper_app_alerts_plist"
     deps = [
       ":chrome_app_icon",
-      ":chrome_asset_catalog",
       ":chrome_helper_app_alerts_resources",
     ]
   }
@@ -1857,7 +1850,7 @@ if (is_linux || is_chromeos) {
     }
 
     extract_symbols("chrome_symbols") {
-      binary = "$root_out_dir/chrome"
+      binary = "$root_out_dir/$chrome_product_full_name"
 
       if (current_cpu == "x86") {
         # GYP used "ia32" so keep that naming for back-compat.
@@ -2022,7 +2015,7 @@ if (is_linux || is_chromeos) {
 
 if (_cros_generate_embed_section_target) {
   embed_sections("section_embedded_chrome_binary") {
-    binary_input = "$root_out_dir/chrome"
+    binary_input = "$root_out_dir/$_chrome_output_name"
     sections_embedded_binary_output = "$root_out_dir/chrome.sections_embedded"
     deps = [ ":chrome" ]
   }

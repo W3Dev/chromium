@@ -2,6 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include "chrome/browser/cloud_chrome/spaces/space_browser_service.h"  // nogncheck
 #include "chrome/browser/permissions/chrome_permissions_client.h"
 
 #include <algorithm>
@@ -1165,6 +1166,13 @@ bool ChromePermissionsClient::CanPromptSystemPermission(
 
 bool ChromePermissionsClient::IsActorOperatingOnWebContents(
     content::WebContents* web_contents) const {
+#if !BUILDFLAG(IS_ANDROID)
+  // Also a local agent: every permission is denied and nothing is saved.
+  if (cloud_chrome::spaces::SpaceBrowserService::IsAgentHeldContents(
+          web_contents)) {
+    return true;
+  }
+#endif
   auto* actor_service =
       actor::ActorKeyedService::Get(web_contents->GetBrowserContext());
   if (!actor_service) {
@@ -1173,6 +1181,23 @@ bool ChromePermissionsClient::IsActorOperatingOnWebContents(
 
   return actor_service->GetActingActorTaskForWebContents(web_contents) !=
          nullptr;
+}
+
+void ChromePermissionsClient::OnRefusedForActor(
+    content::WebContents* web_contents,
+    ContentSettingsType type) {
+#if !BUILDFLAG(IS_ANDROID)
+  // The clipboard is the person's, and a local agent hears that it stayed so.
+  // Other permissions are simply not given: sites go on without.
+  if (web_contents &&
+      (type == ContentSettingsType::CLIPBOARD_READ_WRITE ||
+       type == ContentSettingsType::CLIPBOARD_SANITIZED_WRITE) &&
+      cloud_chrome::spaces::SpaceBrowserService::IsAgentHeldContents(
+          web_contents)) {
+    cloud_chrome::spaces::SpaceBrowserService::ReportAgentRefusal(web_contents,
+                                                                  "clipboard");
+  }
+#endif
 }
 
 url::Origin ChromePermissionsClient::GetEmbeddingOrigin(

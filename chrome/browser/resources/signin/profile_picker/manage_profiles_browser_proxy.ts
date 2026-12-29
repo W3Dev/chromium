@@ -174,6 +174,26 @@ export interface ManageProfilesBrowserProxy {
    * Chrome" Help center page. Does not close the Picker.
    */
   onLearnMoreClicked(): void;
+
+  /**
+   * Cloud Chromium: the profiles of the CloudChromium account that this device
+   * does not have yet ("Profiles on your account"). Later changes arrive on the
+   * 'cloud-account-profiles-changed' WebUI listener.
+   */
+  getCloudAccountProfiles(): Promise<CloudAccountProfile[]>;
+
+  /**
+   * Cloud Chromium: creates a local profile for the account profile
+   * `profileSyncId` and opens it.
+   */
+  createCloudAccountProfile(profileSyncId: string): void;
+}
+
+/** A profile of the CloudChromium account that this device does not have. */
+export interface CloudAccountProfile {
+  profileSyncId: string;
+  name: string;
+  avatarIndex: number;
 }
 
 /** @implements {ManageProfilesBrowserProxy} */
@@ -226,6 +246,14 @@ export class ManageProfilesBrowserProxyImpl {
 
   getAvailableIcons() {
     return sendWithPromise<AvatarIcon[]>('getAvailableIcons');
+  }
+
+  getCloudAccountProfiles() {
+    return sendWithPromise<CloudAccountProfile[]>('getCloudAccountProfiles');
+  }
+
+  createCloudAccountProfile(profileSyncId: string) {
+    chrome.send('createCloudAccountProfile', [profileSyncId]);
   }
 
   continueWithoutAccount(profileColor: number) {

@@ -233,6 +233,7 @@ class ChromeAutofillClient : public ContentAutofillClient {
       const GURL& url,
       AutofillPolicyDataCategory category) const final;
   bool IsAutocompleteEnabled() const final;
+  bool IsTabHeldByAgent() const final;
   bool IsWalletPublicPassStorageEnabled() const final;
   bool IsPasswordManagerEnabled() const final;
   bool UsesPlatformAutofill() const final;

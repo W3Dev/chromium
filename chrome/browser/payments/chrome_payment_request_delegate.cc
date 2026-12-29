@@ -2,6 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include "chrome/browser/cloud_chrome/spaces/space_browser_service.h"
 #include "chrome/browser/payments/chrome_payment_request_delegate.h"
 
 #include <utility>
@@ -187,6 +188,15 @@ bool ChromePaymentRequestDelegate::IsBrowserWindowActive() const {
   auto* rfh = content::RenderFrameHost::FromID(frame_routing_id_);
   if (!FrameSupportsPayments(rfh))
     return false;
+
+  // The payment sheet would be in front of the person, for the agent's page.
+  content::WebContents* contents =
+      content::WebContents::FromRenderFrameHost(rfh);
+  if (cloud_chrome::spaces::SpaceBrowserService::IsAgentsPage(contents)) {
+    cloud_chrome::spaces::SpaceBrowserService::ReportAgentRefusal(contents,
+                                                                  "payment");
+    return false;
+  }
 
   BrowserWindowInterface* browser =
       GlobalBrowserCollection::GetInstance()->FindBrowserWithTab(

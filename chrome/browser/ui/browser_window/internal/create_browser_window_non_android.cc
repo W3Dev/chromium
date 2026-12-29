@@ -43,6 +43,7 @@ BrowserWindowCreateParams BrowserWindowCreateParams::Clone() const {
   clone.vertical_tab_strip_collapsed = vertical_tab_strip_collapsed;
   clone.vertical_tab_strip_uncollapsed_width =
       vertical_tab_strip_uncollapsed_width;
+  clone.space_window_id = space_window_id;
   clone.focused_tab_group_id = focused_tab_group_id;
 #if BUILDFLAG(IS_CHROMEOS)
   clone.display_id = display_id;

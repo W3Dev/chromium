@@ -2,6 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include "chrome/browser/cloud_chrome/spaces/space_browser_service.h"
 #include "chrome/browser/media/webrtc/display_media_access_handler.h"
 
 #include <string>
@@ -262,6 +263,17 @@ void DisplayMediaAccessHandler::HandleRequest(
 
   // Screen capture is not supported on Android.
 #if !BUILDFLAG(IS_ANDROID)
+  // What would be shared is the person's screen, and the box to choose it would
+  // be in front of them.
+  if (cloud_chrome::spaces::SpaceBrowserService::IsAgentsPage(web_contents)) {
+    cloud_chrome::spaces::SpaceBrowserService::ReportAgentRefusal(
+        web_contents, "screen_share");
+    std::move(callback).Run(blink::mojom::StreamDevicesSet(),
+                            MediaStreamRequestResult::PERMISSION_DENIED,
+                            /*ui=*/nullptr);
+    return;
+  }
+
   HostContentSettingsMap* content_settings =
       HostContentSettingsMapFactory::GetForProfile(
           web_contents->GetBrowserContext());

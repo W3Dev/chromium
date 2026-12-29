@@ -14,6 +14,7 @@
 #include "base/metrics/histogram_macros.h"
 #include "base/scoped_multi_source_observation.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/ui/browser_commands.h"
 #include "chrome/browser/ui/browser_element_identifiers.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/color/chrome_color_id.h"
@@ -38,6 +39,7 @@
 #include "chrome/browser/ui/views/tabs/horizontal/horizontal_tab_strip_overflow_indicator_view.h"
 #include "chrome/browser/ui/views/tabs/horizontal/tab_scroll_button_container.h"
 #include "chrome/browser/ui/views/tabs/hovercard/tab_hover_card_controller.h"
+#include "chrome/browser/ui/views/tabs/shared/new_tab_button.h"
 #include "chrome/browser/ui/views/tabs/vertical/vertical_tab_strip_scroll_bar.h"
 #include "chrome/common/pref_names.h"
 #include "components/prefs/pref_service.h"
@@ -53,6 +55,7 @@
 #include "ui/gfx/geometry/rect.h"
 #include "ui/views/accessibility/view_accessibility.h"
 #include "ui/views/background.h"
+#include "ui/views/border.h"
 #include "ui/views/controls/scroll_view.h"
 #include "ui/views/layout/layout_types.h"
 #include "ui/views/layout/proposed_layout.h"
@@ -700,6 +703,47 @@ void TabStripView::SetCollapsedState(bool is_collapsed) {
   }
 }
 
+void TabStripView::SetSpaceLayout(bool space_layout) {
+  if (space_layout == !!space_new_tab_button_) {
+    return;
+  }
+
+  if (!space_layout) {
+    views::View* button = space_new_tab_button_;
+    space_new_tab_button_ = nullptr;
+    RemoveChildViewT(button);
+    InvalidateLayout();
+    return;
+  }
+
+  BrowserWindowInterface* browser =
+      collection_node_->GetController()
+          ? collection_node_->GetController()->GetBrowserView()->browser()
+          : nullptr;
+  if (!browser) {
+    return;
+  }
+
+  // An outlined, fully rounded pill with no fill.
+  auto button = std::make_unique<shared::NewTabButton>(
+      browser, kSpaceTabHeight,
+      GetLayoutConstant(LayoutConstant::kVerticalTabStripButtonIconSize),
+      kSpaceTabHeight / 2.0f);
+  button->SetPaintTransparent(true);
+  button->SetBorder(views::CreateRoundedRectBorder(
+      /*thickness=*/1, kSpaceTabHeight / 2, kColorVerticalTabPinnedOutline));
+  // The stock new tab button invokes the browser new-tab command, which the
+  // Space layout intercepts to open the command bar. The sidebar's button must
+  // create a tab directly.
+  button->SetCallback(base::BindRepeating(
+      [](BrowserWindowInterface* browser) {
+        chrome::NewTab(browser, NewTabTypes::kNewTabButton);
+      },
+      browser));
+  space_new_tab_button_ = AddChildView(std::move(button));
+  InvalidateLayout();
+}
+
 void TabStripView::SetIsAnimatingSize(bool is_animating) {
   for (views::ScrollView* scroll_view :
        {pinned_tabs_scroll_view_, unpinned_tabs_scroll_view_}) {
@@ -733,7 +777,8 @@ bool TabStripView::IsPositionInWindowCaption(const gfx::Point& point) {
 
     auto* scroll_view = views::AsViewClass<views::ScrollView>(child);
     if (!scroll_view) {
-      return true;
+      // The Space sidebar's "New tab" button is clickable, not caption.
+      return child != space_new_tab_button_;
     }
 
     if (scroll_view->vertical_scroll_bar()->GetVisible()) {

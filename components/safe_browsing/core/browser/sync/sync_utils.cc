@@ -49,6 +49,7 @@ bool SyncUtils::AreSigninAndSyncSetUpForSafeBrowsingTokenFetches(
 // here instead.
 bool SyncUtils::IsHistorySyncEnabled(syncer::SyncService* sync_service) {
   return sync_service && !sync_service->IsLocalSyncEnabled() &&
+         sync_service->UploadsToGoogle() &&
          sync_service->GetActiveDataTypes().Has(
              syncer::HISTORY_DELETE_DIRECTIVES);
 }

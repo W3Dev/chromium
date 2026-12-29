@@ -25,6 +25,7 @@
 #include "chrome/browser/ui/browser_element_identifiers.h"
 #include "chrome/browser/ui/managed_ui.h"
 #include "chrome/browser/ui/profiles/profile_picker.h"
+#include "chrome/browser/ui/webui/signin/cloud_account_profiles_handler.h"
 #include "chrome/browser/ui/webui/signin/profile_picker_handler.h"
 #include "chrome/browser/ui/webui/top_chrome/top_chrome_web_ui_controller.h"
 #include "chrome/common/pref_names.h"
@@ -122,6 +123,8 @@ void AddStrings(content::WebUIDataSource* html_source,
                 bool is_first_run_desktop_refresh_enabled) {
   constexpr webui::LocalizedString kLocalizedStrings[] = {
       {"addSpaceButton", IDS_PROFILE_PICKER_ADD_SPACE_BUTTON},
+      {"accountProfilesTitle", IDS_PROFILE_PICKER_ACCOUNT_PROFILES_TITLE},
+      {"accountProfileAdd", IDS_PROFILE_PICKER_ACCOUNT_PROFILE_ADD},
       {"askOnStartupText", IDS_PROFILE_PICKER_ASK_ON_STARTUP},
       {"openAllProfilesButtonText",
        IDS_PROFILE_PICKER_OPEN_ALL_PROFILES_BUTTON},
@@ -305,6 +308,8 @@ ProfilePickerUI::ProfilePickerUI(content::WebUI* web_ui)
       std::make_unique<ProfilePickerHandler>(is_glic_version);
   profile_picker_handler_ = handler.get();
   web_ui->AddMessageHandler(std::move(handler));
+  // Cloud Chromium: "Profiles on your account".
+  web_ui->AddMessageHandler(std::make_unique<CloudAccountProfilesHandler>());
 
   // Same as above for usage of `content::WebContents::GetVisibleURL()`.
   if (web_ui->GetWebContents()->GetVisibleURL().query() ==

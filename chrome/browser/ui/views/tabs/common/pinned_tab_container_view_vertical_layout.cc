@@ -107,11 +107,32 @@ PinnedTabContainerViewVerticalLayout::CalculateProposedLayout(
     child_width += std::floor(available_width / children_on_row);
   }
 
+  // Cloud Chromium Space layout: four equal columns of favicon tiles,
+  // regardless of how many pinned tabs there are.
+  constexpr int kGridColumns = 4;
+  constexpr int kGridTileHeight = 42;
+  const bool four_column_grid = PinnedTabContainerView().UsesFourColumnGrid() &&
+                                size_bounds.width().is_bounded() &&
+                                size_bounds.width().value() > 0;
+  if (four_column_grid) {
+    const int available_width =
+        size_bounds.width().value() -
+        GetLayoutConstant(LayoutConstant::kVerticalTabStripHorizontalPadding);
+    children_on_row = kGridColumns;
+    child_width = std::max(
+        1, (available_width - PinnedTabContainerView::kTabPadding *
+                                  (kGridColumns - 1)) /
+               kGridColumns);
+  }
+
   int row_index = 0;
   for (auto* child : children) {
     gfx::Rect bounds =
         gfx::Rect(child->GetPreferredSize(views::SizeBounds(child_width, {})));
     bounds.set_width(child_width);
+    if (four_column_grid) {
+      bounds.set_height(kGridTileHeight);
+    }
 
     auto drag_data =
         PinnedTabContainerView().GetVisualDataForDraggedView(*child);

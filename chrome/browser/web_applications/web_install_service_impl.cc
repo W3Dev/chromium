@@ -15,6 +15,7 @@
 #include "base/strings/utf_string_conversions.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/time/time.h"
+#include "chrome/browser/cloud_chrome/spaces/space_browser_service.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/web_applications/commands/parse_manifest_from_manifest_url_command.h"
 #include "chrome/browser/web_applications/icons/icon_masker.h"
@@ -83,6 +84,19 @@ namespace web_app {
 namespace {
 
 using PermissionStatus = blink::mojom::PermissionStatus;
+
+// (CloudChromium) A page of an agent installs nothing: the dialog would be in a
+// window no one looks at, or would raise one.
+bool IsRefusedForAgent(content::RenderFrameHost& frame) {
+  content::WebContents* contents =
+      content::WebContents::FromRenderFrameHost(&frame);
+  if (!cloud_chrome::spaces::SpaceBrowserService::IsAgentsPage(contents)) {
+    return false;
+  }
+  cloud_chrome::spaces::SpaceBrowserService::ReportAgentRefusal(contents,
+                                                                "install");
+  return true;
+}
 
 constexpr SquareSizePx kIconSizeForLaunchDialog = 32;
 constexpr char kInstallApiResultUma[] = "WebApp.WebInstallApi.Result";
@@ -403,6 +417,10 @@ void WebInstallServiceImpl::RunIsInstalledLookup(
 void WebInstallServiceImpl::InstallFromManifest(
     blink::mojom::ManifestInstallOptionsPtr options,
     InstallFromManifestCallback callback) {
+  if (IsRefusedForAgent(render_frame_host())) {
+    std::move(callback).Run(blink::mojom::WebInstallServiceResult::kAbortError);
+    return;
+  }
   if (options) {
     InstallFromManifestInternal(std::move(options), std::move(callback),
                                 /*triggered_from_element=*/false);
@@ -415,6 +433,10 @@ void WebInstallServiceImpl::InstallFromManifest(
 void WebInstallServiceImpl::ElementInstallFromManifest(
     blink::mojom::ManifestInstallOptionsPtr options,
     InstallFromManifestCallback callback) {
+  if (IsRefusedForAgent(render_frame_host())) {
+    std::move(callback).Run(blink::mojom::WebInstallServiceResult::kAbortError);
+    return;
+  }
   if (options) {
     InstallFromManifestInternal(std::move(options), std::move(callback),
                                 /*triggered_from_element=*/true);

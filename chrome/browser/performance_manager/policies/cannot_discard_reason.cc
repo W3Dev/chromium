@@ -69,6 +69,10 @@ const char* CannotDiscardReasonToString(CannotDiscardReason reason) {
       return "The user has edited the tab's content";
     case CannotDiscardReason::kGlicShared:
       return "Tab is currently shared with Gemini";
+    case CannotDiscardReason::kAgentTask:
+      return "Active agent task";
+    case CannotDiscardReason::kPageState:
+      return "Page has a form result or an exit warning";
     case CannotDiscardReason::kWebApp:
       return "Tab is a web application";
   }

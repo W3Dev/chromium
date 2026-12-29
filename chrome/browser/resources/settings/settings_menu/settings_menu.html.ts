@@ -33,6 +33,18 @@ export function getHtml(this: SettingsMenuElement) {
         <cr-ripple></cr-ripple>
       </a>
     `}
+    <a role="menuitem" id="cloudAccount" href="/cloudAccount"
+        class="cr-nav-menu-item menu-item">
+      <cr-icon icon="${this.getRouteIcon_(routes.CLOUD_ACCOUNT)}"></cr-icon>
+      <span class="menu-label">$i18n{cloudAccountPageTitle}</span>
+      <cr-ripple></cr-ripple>
+    </a>
+    <a role="menuitem" id="machines" href="/machines"
+        class="cr-nav-menu-item menu-item" ?hidden="${!routes.MACHINES}">
+      <cr-icon icon="${this.getRouteIcon_(routes.MACHINES)}"></cr-icon>
+      <span class="menu-label">$i18n{machinesPageTitle}</span>
+      <cr-ripple></cr-ripple>
+    </a>
     <a role="menuitem" id="autofill" href="/autofill"
         @click="${this.onAutofillClick_}" class="cr-nav-menu-item menu-item"
         ?hidden="${
@@ -60,6 +72,12 @@ export function getHtml(this: SettingsMenuElement) {
         class="cr-nav-menu-item menu-item">
       <cr-icon icon="${this.getRouteIcon_(routes.AI)}"></cr-icon>
       <span class="menu-label">$i18n{aiPageTitle}</span>
+      <cr-ripple></cr-ripple>
+    </a>
+    <a role="menuitem" id="labs" href="/labs"
+        class="cr-nav-menu-item menu-item">
+      <cr-icon icon="${this.getRouteIcon_(routes.LABS)}"></cr-icon>
+      <span class="menu-label">$i18n{labsPageTitle}</span>
       <cr-ripple></cr-ripple>
     </a>
     <a role="menuitem" id="appearance" href="/appearance"

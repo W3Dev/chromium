@@ -81,6 +81,32 @@ ${this.showResetProfileBanner_ ? html`
     </div>
   ` : ''}
 
+  <!-- Cloud Chromium: the CloudChromium account. -->
+  <div slot="view" id="cloudAccount">
+    ${this.renderPlugin_(this.routes_.CLOUD_ACCOUNT) ? html`
+      <settings-cloud-account-page ?in-search-mode="${this.inSearchMode_}">
+      </settings-cloud-account-page>
+    ` : ''}
+  </div>
+
+  <!-- Cloud Chromium: the person's own computers. -->
+  ${this.routes_.MACHINES ? html`
+    <div slot="view" id="machines">
+      ${this.renderPlugin_(this.routes_.MACHINES) ? html`
+        <settings-machines-page ?in-search-mode="${this.inSearchMode_}">
+        </settings-machines-page>
+      ` : ''}
+    </div>
+  ` : ''}
+
+  <!-- Cloud Chromium: experimental features. -->
+  <div slot="view" id="labs">
+    ${this.renderPlugin_(this.routes_.LABS) ? html`
+      <settings-labs-page ?in-search-mode="${this.inSearchMode_}">
+      </settings-labs-page>
+    ` : ''}
+  </div>
+
   ${this.showPage_(this.pageVisibility_?.appearance) ? html`
     <div slot="view" id="appearance">
       ${this.renderPlugin_(this.routes_.APPEARANCE) ? html`

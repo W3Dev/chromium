@@ -19,6 +19,34 @@
 
 namespace {
 
+// Test-only: the same switch that moves CloudLauncherClient to a stand-in
+// launcher also moves the sync server there, so a profile that makes its own
+// sync ID syncs with that launcher.
+constexpr char kLauncherOriginForTestingSwitch[] =
+    "cloudchromium-launcher-origin-for-testing";
+
+// The CloudChromium sync URL for `profile_sync_id`: the product origin, or the
+// stand-in launcher named by the test switch (https, or http on loopback).
+GURL CloudSyncServerUrl(const base::CommandLine& command_line,
+                        const std::string& profile_sync_id) {
+  if (command_line.HasSwitch(kLauncherOriginForTestingSwitch)) {
+    const GURL origin(
+        command_line.GetSwitchValueASCII(kLauncherOriginForTestingSwitch));
+    const bool loopback = origin.SchemeIs("http") &&
+                          (origin.host() == "127.0.0.1" ||
+                           origin.host() == "localhost");
+    if (origin.is_valid() && (origin.SchemeIs("https") || loopback) &&
+        !origin.has_username() && !origin.has_password() &&
+        (origin.path().empty() || origin.path() == "/") &&
+        !origin.has_query() && !origin.has_ref()) {
+      return GURL(base::StrCat({origin.GetWithEmptyPath().spec(), "api/sync/",
+                                profile_sync_id}));
+    }
+  }
+  return GURL(base::StrCat(
+      {syncer::internal::kCloudSyncServerUrlPrefix, profile_sync_id}));
+}
+
 // Returns string that represents system in UserAgent.
 std::string GetSystemString() {
   std::string system;
@@ -87,11 +115,13 @@ std::string FormatUserAgentForSync(const std::string& system,
 }  // namespace internal
 
 GURL GetSyncServiceURL(const base::CommandLine& command_line,
-                       version_info::Channel channel) {
+                       version_info::Channel channel,
+                       const std::string& profile_sync_id) {
   // Priorities for determining the sync URL:
   // 1. Explicitly specified --sync-url
   // 2. Specified as part of the --gaia-config
-  // 3. Default URL (different for Stable/Beta vs. Dev/Canary/unbranded)
+  // 3. The CloudChromium server for a profile with a sync ID
+  // 4. Default URL (different for Stable/Beta vs. Dev/Canary/unbranded)
 
   // 1. Get the sync server URL from the --sync-url command-line param, if
   // specified.
@@ -118,7 +148,12 @@ GURL GetSyncServiceURL(const base::CommandLine& command_line,
     }
   }
 
-  // 3. By default, dev, canary, and unbranded Chromium users will go to the
+  // 3. CloudChromium: a profile with a sync ID syncs with our server.
+  if (!profile_sync_id.empty()) {
+    return CloudSyncServerUrl(command_line, profile_sync_id);
+  }
+
+  // 4. By default, dev, canary, and unbranded Chromium users will go to the
   // development servers. Development servers have more features than standard
   // sync servers. Users with officially-branded Chrome stable and beta builds
   // will go to the standard sync servers.

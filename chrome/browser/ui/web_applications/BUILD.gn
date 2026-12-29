@@ -126,6 +126,7 @@ source_set("impl") {
       ":web_applications",
       "//base",
       "//chrome/browser:after_startup_task_utils",
+      "//chrome/browser/cloud_chrome:spaces",
       "//chrome/browser/notifications:system_notification_helper",
       "//chrome/browser/profiles:profile",
       "//chrome/browser/profiles/keep_alive",

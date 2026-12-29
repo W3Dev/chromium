@@ -18,6 +18,8 @@
 #include "base/strings/string_util.h"
 #include "base/threading/thread_restrictions.h"
 #include "build/build_config.h"
+#include "chrome/browser/browser_process.h"
+#include "chrome/browser/cloud_chrome/first_run_landing.h"
 #include "chrome/browser/first_run/first_run.h"
 #include "chrome/browser/prefs/session_startup_pref.h"
 #include "chrome/browser/profile_resetter/triggered_profile_resetter.h"
@@ -55,7 +57,6 @@
 #if BUILDFLAG(IS_WIN)
 #include "base/strings/string_util_win.h"
 #include "base/win/windows_version.h"
-#include "chrome/browser/browser_process.h"
 #include "chrome/browser/shell_integration.h"
 #endif  // BUILDFLAG(IS_WIN)
 
@@ -110,9 +111,21 @@ StartupTabs StartupTabProviderImpl::GetDistributionFirstRunTabs(
   if (!browser_creator) {
     return StartupTabs();
   }
+  const bool is_first_run = first_run::IsChromeFirstRun();
   StartupTabs tabs = GetInitialPrefsTabsForState(
-      first_run::IsChromeFirstRun(), browser_creator->first_run_tabs_);
+      is_first_run, browser_creator->first_run_tabs_);
   browser_creator->first_run_tabs_.clear();
+  // Cloud Chromium's onboarding has a window of its own; only the test override
+  // still opens a landing page as a tab. See first_run_landing.h.
+  if (cloud_chrome::ShouldAddFirstRunLandingTab(is_first_run)) {
+    tabs.insert(tabs.begin(), StartupTab(cloud_chrome::GetFirstRunLandingUrl()));
+    // The onboarding explains Spaces, so the sidebar's older hint about them
+    // does not come up next to it.
+    if (g_browser_process && g_browser_process->local_state()) {
+      g_browser_process->local_state()->SetBoolean(
+          prefs::kCloudChromeStatusHintDismissed, true);
+    }
+  }
   return tabs;
 }
 

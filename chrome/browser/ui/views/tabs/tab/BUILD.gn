@@ -49,6 +49,7 @@ source_set("impl") {
   ]
 
   deps = [
+    "//chrome/browser/ui/webui/cloud_tab:mojo_bindings",
     ":tab",
     "//chrome/app/vector_icons",
     "//chrome/browser:browser_process",

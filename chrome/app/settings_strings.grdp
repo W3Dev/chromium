@@ -211,6 +211,12 @@
     <message name="IDS_SETTINGS_SHOW_HOME_BUTTON" desc="Label for the checkbox which enables or disables showing the home button in the toolbar.">
       Show home button
     </message>
+    <message name="IDS_SETTINGS_SPACES_TOGGLE" desc="Cloud Chromium: label for the toggle on the Appearance settings page that turns Spaces on or off. On by default.">
+      Use Spaces
+    </message>
+    <message name="IDS_SETTINGS_SPACES_TOGGLE_SUBLABEL" desc="Cloud Chromium: sub-label for the Spaces toggle on the Appearance settings page. Lists what Spaces include and says the change applies to new windows and after a relaunch.">
+      A full-height sidebar with pinned tiles and vertical tabs, the Spaces overview, Alt (Option) + S to switch Spaces, and the command bar on Cmd+T (macOS) or Ctrl+T. Applies to new windows and after you relaunch CloudChromium.
+    </message>
     <message name="IDS_SETTINGS_CTRL_TAB_MRU" desc="Label for the checkbox which enables or disables switching between the two most recently used tabs with Ctrl+Tab.">
       Switch between two most recently used tabs with Ctrl+Tab
     </message>
@@ -950,6 +956,407 @@
     </message>
     <message name="IDS_SETTINGS_URL_TOOL_LONG" desc="Error message asking that the user enter a shorter URL.">
       Please enter a shorter URL
+    </message>
+
+    <!-- Cloud Chromium: the Machines page. -->
+    <message name="IDS_SETTINGS_MACHINES_PAGE_TITLE" desc="Cloud Chromium: Name of the settings page about the person's own computers.">
+      Machines
+    </message>
+    <message name="IDS_SETTINGS_MACHINES_DESCRIPTION" desc="Cloud Chromium: What the Machines settings page is for.">
+      Move a tab to another of your own computers and keep using it here. It works over Tailscale, between computers running CloudChromium, without an account.
+    </message>
+    <message name="IDS_SETTINGS_MACHINES_NONE" desc="Cloud Chromium: Shown when no computer was added.">
+      No computer added yet.
+    </message>
+    <message name="IDS_SETTINGS_MACHINES_HOW_TO" desc="Cloud Chromium: How to get a pairing link.">
+      On the other computer, open this page and choose "Let my other browsers use this computer", or run cloudchromium pair. Then add it here with the link it shows.
+    </message>
+    <message name="IDS_SETTINGS_MACHINES_ADD" desc="Cloud Chromium: Button that adds another computer.">
+      Add a machine
+    </message>
+    <message name="IDS_SETTINGS_MACHINES_RENAME" desc="Cloud Chromium: Button that renames a computer.">
+      Rename
+    </message>
+    <message name="IDS_SETTINGS_MACHINES_REMOVE" desc="Cloud Chromium: Button that removes a computer or a paired browser.">
+      Remove
+    </message>
+    <message name="IDS_SETTINGS_MACHINES_ADDED" desc="Cloud Chromium: Shown after a computer was added.">
+      <ph name="VALUE">$1<ex>Studio Linux</ex></ph> is added. Right-click a tab to move it there.
+    </message>
+    <message name="IDS_SETTINGS_MACHINES_NOT_TOLD" desc="Cloud Chromium: Shown after removing a computer that did not answer. cloudchromium is a terminal command.">
+      <ph name="VALUE">$1<ex>Studio Linux</ex></ph> was removed from this browser but did not answer, so it still lists this browser. On that computer, open Settings &gt; Machines and remove it there, or run cloudchromium devices and then cloudchromium remove with its number.
+    </message>
+    <message name="IDS_SETTINGS_MACHINES_CLOUD" desc="Cloud Chromium: Name of the row about the hosted computer.">
+      Cloud computer
+    </message>
+    <message name="IDS_SETTINGS_MACHINES_CLOUD_OFF" desc="Cloud Chromium: The hosted computer while cloud browsing is off.">
+      Optional. Hosted by us, needs approval
+    </message>
+    <message name="IDS_SETTINGS_MACHINES_CLOUD_ON" desc="Cloud Chromium: The hosted computer while cloud browsing is on.">
+      Cloud browsing is on for this profile. It is hosted by us and needs approval.
+    </message>
+    <message name="IDS_SETTINGS_MACHINES_CLOUD_STATUS" desc="Cloud Chromium: Link to the status page.">
+      Check status
+    </message>
+    <message name="IDS_SETTINGS_MACHINES_CLOUD_SET_UP" desc="Cloud Chromium: Button that opens the Labs page, where cloud browsing is turned on.">
+      Set up
+    </message>
+    <message name="IDS_SETTINGS_MACHINES_HOST_TITLE" desc="Cloud Chromium: Heading of the section about other browsers using this computer.">
+      This computer
+    </message>
+    <message name="IDS_SETTINGS_MACHINES_HOST_CHECKING" desc="Cloud Chromium: Shown while the state of this computer is read.">
+      Checking this computer…
+    </message>
+    <message name="IDS_SETTINGS_MACHINES_HOST_NO_PROGRAM" desc="Cloud Chromium: Shown when the program that serves other browsers is not installed.">
+      This package of CloudChromium does not include the program that lets your other browsers use this computer.
+    </message>
+    <message name="IDS_SETTINGS_MACHINES_HOST_TURNING_ON" desc="Cloud Chromium: State while being set up.">
+      Turning on…
+    </message>
+    <message name="IDS_SETTINGS_MACHINES_HOST_TURNING_OFF" desc="Cloud Chromium: State while being turned off.">
+      Turning off…
+    </message>
+    <message name="IDS_SETTINGS_MACHINES_HOST_ON" desc="Cloud Chromium: State: other browsers can use this computer.">
+      On
+    </message>
+    <message name="IDS_SETTINGS_MACHINES_HOST_OFF" desc="Cloud Chromium: State: other browsers cannot use this computer.">
+      Off
+    </message>
+    <message name="IDS_SETTINGS_MACHINES_HOST_DESCRIPTION" desc="Cloud Chromium: What turning it on does.">
+      CloudChromium runs pages for your other browsers on this computer, also when no window is open. It needs Tailscale and systemd.
+    </message>
+    <message name="IDS_SETTINGS_MACHINES_HOST_TURN_ON" desc="Cloud Chromium: Button that lets the other browsers of the person use this computer.">
+      Let my other browsers use this computer
+    </message>
+    <message name="IDS_SETTINGS_MACHINES_HOST_TURN_OFF" desc="Cloud Chromium: Button that stops letting other browsers use this computer.">
+      Turn off
+    </message>
+    <message name="IDS_SETTINGS_MACHINES_HOST_WARNING" desc="Cloud Chromium: What a paired browser can do.">
+      A paired browser has your full trust. It can use every page and sign-in in CloudChromium on this computer, and reach other devices on its network. All browsers paired with this computer can open its profiles. Pair only your own browsers.
+    </message>
+    <message name="IDS_SETTINGS_MACHINES_HOST_NOTES" desc="Cloud Chromium: What removing and losing a browser means.">
+      Removing a browser ends its access at once, but cannot undo what it already did. If a laptop is stolen, remove it on each computer it was paired with: under Settings &gt; Machines there, or with cloudchromium devices and then cloudchromium remove with its number. Pages run here in the background, without a window, and not in the profiles of an open CloudChromium window. A file that a page downloads this way is not saved.
+    </message>
+    <message name="IDS_SETTINGS_MACHINES_HOST_PROBLEM" desc="Cloud Chromium: Heading above what is wrong.">
+      This needs attention:
+    </message>
+    <message name="IDS_SETTINGS_MACHINES_HOST_LINK_TITLE" desc="Cloud Chromium: Heading above the pairing link.">
+      Pairing link
+    </message>
+    <message name="IDS_SETTINGS_MACHINES_HOST_LINK_HELP" desc="Cloud Chromium: What to do with the pairing link.">
+      On your other computer, open Settings, then Machines, then Add a machine, and paste this link. It works once, for <ph name="TIME">$1<ex>5 minutes</ex></ph>. Do not share it with anyone.
+    </message>
+    <message name="IDS_SETTINGS_MACHINES_HOST_CODE_LABEL" desc="Cloud Chromium: Label before the pairing code.">
+      Code
+    </message>
+    <message name="IDS_SETTINGS_MACHINES_HOST_TYPED" desc="Cloud Chromium: For typing instead of pasting the link.">
+      Without the link, type the address <ph name="VALUE">$1<ex>Studio Linux</ex></ph> and the code there, and check that it shows the number <ph name="NUMBER">$2<ex>9f3c2b1a</ex></ph>.
+    </message>
+    <message name="IDS_SETTINGS_MACHINES_HOST_COPY" desc="Cloud Chromium: Button that copies the pairing link.">
+      Copy link
+    </message>
+    <message name="IDS_SETTINGS_MACHINES_HOST_PAIRED" desc="Cloud Chromium: Shown when a browser was paired.">
+      Paired: <ph name="VALUE">$1<ex>Studio Linux</ex></ph>
+    </message>
+    <message name="IDS_SETTINGS_MACHINES_HOST_BROWSERS" desc="Cloud Chromium: Heading of the list of browsers that can use this computer.">
+      Paired browsers
+    </message>
+    <message name="IDS_SETTINGS_MACHINES_HOST_NO_BROWSERS" desc="Cloud Chromium: Shown when no browser is paired.">
+      No browser is paired.
+    </message>
+    <message name="IDS_SETTINGS_MACHINES_HOST_ADD_BROWSER" desc="Cloud Chromium: Button that shows a new pairing link.">
+      Add a browser
+    </message>
+    <message name="IDS_SETTINGS_MACHINES_HOST_REMOVE_BODY" desc="Cloud Chromium: Confirmation text for removing a paired browser.">
+      Its access ends at once. What it already did is not undone.
+    </message>
+    <message name="IDS_SETTINGS_MACHINES_CONFIRM_TITLE" desc="Cloud Chromium: Question before pairing with a computer.">
+      Is this your computer?
+    </message>
+    <message name="IDS_SETTINGS_MACHINES_CONFIRM_BODY" desc="Cloud Chromium: What pairing allows.">
+      This browser will be able to open pages there, including sites only that computer can reach. Sign-ins are not copied: on that computer you sign in to sites separately.
+    </message>
+    <message name="IDS_SETTINGS_MACHINES_CONFIRM_KNOWN" desc="Cloud Chromium: Shown when the computer is already in the list.">
+      You have added this computer before. Pairing again replaces the old pairing.
+    </message>
+    <message name="IDS_SETTINGS_MACHINES_CONFIRM_ID" desc="Cloud Chromium: Number to compare after typing the address and code.">
+      That computer shows the number <ph name="VALUE">$1<ex>Studio Linux</ex></ph> next to its code. If yours differs, choose Not mine.
+    </message>
+    <message name="IDS_SETTINGS_MACHINES_ADD_HELP" desc="Cloud Chromium: Where the pairing link comes from. A command follows.">
+      Paste the pairing link from the other computer. You get one there under Settings, Machines, or with:
+    </message>
+    <message name="IDS_SETTINGS_MACHINES_LINK" desc="Cloud Chromium: Label of the field for the pairing link.">
+      Pairing link
+    </message>
+    <message name="IDS_SETTINGS_MACHINES_ADDRESS" desc="Cloud Chromium: Label of the field for the address.">
+      Address
+    </message>
+    <message name="IDS_SETTINGS_MACHINES_CODE" desc="Cloud Chromium: Label of the field for the code.">
+      Code
+    </message>
+    <message name="IDS_SETTINGS_MACHINES_USE_ADDRESS" desc="Cloud Chromium: Link to the other way of adding.">
+      No link? Type the address and code instead
+    </message>
+    <message name="IDS_SETTINGS_MACHINES_USE_LINK" desc="Cloud Chromium: Link back to the link field.">
+      Paste a link instead
+    </message>
+    <message name="IDS_SETTINGS_MACHINES_CONNECTING" desc="Cloud Chromium: Shown while the other computer is contacted.">
+      Connecting…
+    </message>
+    <message name="IDS_SETTINGS_MACHINES_NOT_MINE" desc="Cloud Chromium: Button that declines pairing.">
+      Not mine
+    </message>
+    <message name="IDS_SETTINGS_MACHINES_PAIR" desc="Cloud Chromium: Button that pairs with the computer.">
+      Pair
+    </message>
+    <message name="IDS_SETTINGS_MACHINES_TRY_AGAIN" desc="Cloud Chromium: Button that tries to add the computer again after it did not work.">
+      Try again
+    </message>
+    <message name="IDS_SETTINGS_MACHINES_NEW_LINK" desc="Cloud Chromium: Button that goes back to enter a new pairing link after the old one expired.">
+      Paste a new link
+    </message>
+    <message name="IDS_SETTINGS_MACHINES_CONTINUE" desc="Cloud Chromium: Button that goes on to the confirmation.">
+      Continue
+    </message>
+    <message name="IDS_SETTINGS_MACHINES_RENAME_TITLE" desc="Cloud Chromium: Heading of the rename dialog.">
+      Rename computer
+    </message>
+    <message name="IDS_SETTINGS_MACHINES_NAME" desc="Cloud Chromium: Label of the name field.">
+      Name
+    </message>
+    <message name="IDS_SETTINGS_MACHINES_REMOVE_TITLE" desc="Cloud Chromium: Heading of the confirmation for removing.">
+      Remove <ph name="VALUE">$1<ex>Studio Linux</ex></ph>?
+    </message>
+    <message name="IDS_SETTINGS_MACHINES_REMOVE_BODY" desc="Cloud Chromium: What removing a computer does.">
+      This browser stops using that computer and forgets how to reach it. Tabs that run there stay here and can be opened on this computer. Pages already open there keep running on that computer, and sign-ins stored there stay on it.
+    </message>
+
+    <!-- Cloud Chromium Labs page -->
+    <message name="IDS_SETTINGS_LABS_PAGE_TITLE" desc="Name of the experimental Labs settings page.">
+      Labs
+    </message>
+    <message name="IDS_SETTINGS_LABS_CLOUD_BROWSING_TITLE" desc="Label for the cloud browsing toggle on the Labs settings page.">
+      Cloud browsing
+    </message>
+    <message name="IDS_SETTINGS_LABS_CLOUD_BROWSING_DESCRIPTION" desc="Description for the experimental cloud browsing toggle on the Labs settings page. Explains that it lets a tab be moved to the cloud, that Spaces are a separate, default-on setting, and when the command bar change applies.">
+      Experimental: move a tab to the cloud and keep using it in the same place. Spaces themselves are a separate setting under Appearance. Command bar changes apply to new windows and after you relaunch CloudChromium.
+    </message>
+    <message name="IDS_SETTINGS_LABS_CLOUD_BROWSING_WHAT_ON" desc="Honest list of what turning on cloud browsing actually enables, kept within the verified prototype scope.">
+      What turns on: "Move tab to Cloud" in the menu you get by right-clicking a tab, a cloud button at the top of the Space sidebar that opens the cloud browsing status page, and cloud rows in the command bar (Cmd+T on macOS, Ctrl+T on Linux). Moving a tab needs no sign-in, but a new browser or account has to be approved first.
+    </message>
+    <message name="IDS_SETTINGS_LABS_CLOUD_BROWSING_NOT_YET" desc="Honest list of cloud browsing features that do not work yet in this build, so the guide never overpromises.">
+      Not available yet: the cloud tab and Move to Cloud Space rows in the command bar are shown but cannot be used, and you cannot sign in from the command bar. To sign in, open CloudChromium account in Settings. Spaces are separate local profiles on this device.
+    </message>
+    <message name="IDS_SETTINGS_LABS_CLOUD_BROWSING_DOCS_LINK" desc="Link text that opens the cloud browsing guide on the product site.">
+      Read the cloud browsing guide
+    </message>
+    <message name="IDS_SETTINGS_LABS_CLOUD_BROWSING_STATUS_LINK" desc="Link text that opens the in-browser cloud browsing status page (chrome://cloud-chrome-status) to check what works.">
+      Check cloud browsing status
+    </message>
+    <message name="IDS_SETTINGS_LABS_WELCOME_GUIDE_LINK" desc="Cloud Chromium: Link on the Labs settings page that opens the first-run welcome guide again.">
+      Show the welcome guide
+    </message>
+
+    <!-- Cloud Chromium Labs page: Local agents -->
+    <message name="IDS_SETTINGS_LOCAL_AGENTS_TITLE" desc="Cloud Chromium: Heading of the Local agents section.">
+      Local agents
+    </message>
+    <message name="IDS_SETTINGS_LOCAL_AGENTS_SWITCH" desc="Cloud Chromium: Switch that lets agent programs connect.">
+      Let agents on this computer use the browser
+    </message>
+    <message name="IDS_SETTINGS_LOCAL_AGENTS_DESCRIPTION" desc="Cloud Chromium: What agents can do.">
+      Agents work in Spaces of their own. They open pages, click, type and sign in without asking you first. You can take over or stop them at any time.
+    </message>
+    <message name="IDS_SETTINGS_LOCAL_AGENTS_WARNING" desc="Cloud Chromium: Warning about the connection.">
+      While this is on, any program running under your account on this computer can use this connection.
+    </message>
+    <message name="IDS_SETTINGS_LOCAL_AGENTS_LIST_TITLE" desc="Cloud Chromium: Title of the list of profiles agents can use.">
+      Profiles agents can use
+    </message>
+    <message name="IDS_SETTINGS_LOCAL_AGENTS_LIST_NOTE" desc="Cloud Chromium: Note under the title of that list.">
+      Agents see the names of the profiles you turn on. If none is on, each agent gets an empty profile without sign-ins, which is deleted when you close its Space.
+    </message>
+    <message name="IDS_SETTINGS_LOCAL_AGENTS_PROFILE_ON" desc="Cloud Chromium: Note under a profile that agents can use.">
+      Agents can act as you on every site in this profile and use its saved passwords.
+    </message>
+    <message name="IDS_SETTINGS_LOCAL_AGENTS_PROFILE_ONE_AGENT" desc="Cloud Chromium: Added to that note while one agent uses the profile.">
+      1 agent is using it now.
+    </message>
+    <message name="IDS_SETTINGS_LOCAL_AGENTS_PROFILE_MANY_AGENTS" desc="Cloud Chromium: Added to that note while agents use the profile.">
+      <ph name="COUNT">$1<ex>2</ex></ph> agents are using it now.
+    </message>
+    <message name="IDS_SETTINGS_LOCAL_AGENTS_PROFILE_LOCKED" desc="Cloud Chromium: Note under a locked profile.">
+      Sign in to this profile first.
+    </message>
+    <message name="IDS_SETTINGS_LOCAL_AGENTS_PROFILE_SUPERVISED" desc="Cloud Chromium: Note under a supervised profile.">
+      Not available for this profile.
+    </message>
+    <message name="IDS_SETTINGS_LOCAL_AGENTS_PROFILE_POLICY" desc="Cloud Chromium: Note under a profile a policy keeps from agents.">
+      Turned off by your organization.
+    </message>
+    <message name="IDS_SETTINGS_LOCAL_AGENTS_PROFILE_SWITCH" desc="Cloud Chromium: Accessible name of a profile's switch.">
+      Agents can use <ph name="PROFILE_NAME">$1<ex>Work</ex></ph>
+    </message>
+    <message name="IDS_SETTINGS_LOCAL_AGENTS_CONFIRM_TITLE" desc="Cloud Chromium: Title of the confirmation before agents can use a profile.">
+      Let agents use "<ph name="PROFILE_NAME">$1<ex>Work</ex></ph>"?
+    </message>
+    <message name="IDS_SETTINGS_LOCAL_AGENTS_CONFIRM_BODY" desc="Cloud Chromium: First paragraph of that confirmation.">
+      Agents, and any other program running under your account on this computer, can then act as you in this profile without asking. They can read, send, buy, delete, change settings, and sign in with the passwords saved here.
+    </message>
+    <message name="IDS_SETTINGS_LOCAL_AGENTS_CONFIRM_BODY_MORE" desc="Cloud Chromium: Second paragraph of that confirmation.">
+      A web page can trick an agent into something you did not ask for, and some things cannot be undone. A separate profile without your bank or main mail is safer.
+    </message>
+    <message name="IDS_SETTINGS_LOCAL_AGENTS_CONFIRM" desc="Cloud Chromium: Button of that confirmation.">
+      Let agents use it
+    </message>
+    <message name="IDS_SETTINGS_LOCAL_AGENTS_ACTIVITY_TITLE" desc="Cloud Chromium: Title of the list of what agents did.">
+      What agents did
+    </message>
+    <message name="IDS_SETTINGS_LOCAL_AGENTS_ACTIVITY_NOTE" desc="Cloud Chromium: Note under that title.">
+      The last 500 steps, until the browser closes. Reading, scrolling, passwords, codes and the text agents type are not listed.
+    </message>
+    <message name="IDS_SETTINGS_LOCAL_AGENTS_ACTIVITY_EMPTY" desc="Cloud Chromium: Shown in place of that list while it is empty.">
+      Nothing yet. What agents open, press and fill in appears here.
+    </message>
+    <message name="IDS_SETTINGS_LOCAL_AGENTS_ACTIVITY_CLEAR" desc="Cloud Chromium: Button that empties that list.">
+      Delete list
+    </message>
+    <message name="IDS_SETTINGS_LOCAL_AGENTS_NONE" desc="Cloud Chromium: Status of the connection.">
+      On. No agent is connected.
+    </message>
+    <message name="IDS_SETTINGS_LOCAL_AGENTS_ONE" desc="Cloud Chromium: Status of the connection.">
+      On. 1 agent is connected.
+    </message>
+    <message name="IDS_SETTINGS_LOCAL_AGENTS_MANY" desc="Cloud Chromium: Status of the connection.">
+      On. <ph name="COUNT">$1<ex>2</ex></ph> agents are connected.
+    </message>
+    <message name="IDS_SETTINGS_LOCAL_AGENTS_FAILED" desc="Cloud Chromium: The connection could not start.">
+      The connection could not start. <ph name="REASON">$1<ex>No private folder is available.</ex></ph>
+    </message>
+    <message name="IDS_SETTINGS_LOCAL_AGENTS_SPACES_OFF" desc="Cloud Chromium: Shown when Spaces are off.">
+      Turn on Spaces in Appearance to use this.
+    </message>
+
+    <!-- CloudChromium account page -->
+    <message name="IDS_SETTINGS_CLOUD_ACCOUNT_PAGE_TITLE" desc="Cloud Chromium: Name of the CloudChromium account settings page and its menu entry.">
+      CloudChromium account
+    </message>
+    <message name="IDS_SETTINGS_CLOUD_ACCOUNT_SIGNED_OUT" desc="Cloud Chromium: Shown on the CloudChromium account page when no account is signed in.">
+      Not signed in
+    </message>
+    <message name="IDS_SETTINGS_CLOUD_ACCOUNT_SIGNED_OUT_DESCRIPTION" desc="Cloud Chromium: Explains why to sign in to a CloudChromium account.">
+      Sign in to keep your cloud session and your open tabs across your devices.
+    </message>
+    <message name="IDS_SETTINGS_CLOUD_ACCOUNT_SIGN_IN" desc="Cloud Chromium: Button that signs in to the CloudChromium account in the user's web browser.">
+      Sign in
+    </message>
+    <message name="IDS_SETTINGS_CLOUD_ACCOUNT_SIGNING_IN" desc="Cloud Chromium: Shown while the CloudChromium account sign-in is in progress.">
+      Waiting for you to finish signing in in the browser tab that opened...
+    </message>
+    <message name="IDS_SETTINGS_CLOUD_ACCOUNT_CANCEL" desc="Cloud Chromium: Button that cancels a CloudChromium account sign-in that is in progress.">
+      Cancel
+    </message>
+    <message name="IDS_SETTINGS_CLOUD_ACCOUNT_SIGN_OUT" desc="Cloud Chromium: Button that signs out of the CloudChromium account.">
+      Sign out
+    </message>
+    <message name="IDS_SETTINGS_CLOUD_ACCOUNT_SIGNED_IN_AS" desc="Cloud Chromium: Label before the email of the signed-in CloudChromium account.">
+      Signed in as
+    </message>
+    <message name="IDS_SETTINGS_CLOUD_ACCOUNT_LINK_FAILED" desc="Cloud Chromium: Shown when linking this install to the CloudChromium account failed.">
+      This device could not be linked to your account yet. It will try again.
+    </message>
+    <message name="IDS_SETTINGS_CLOUD_ACCOUNT_SYSTEM_ID" desc="Cloud Chromium: Label for the ID that identifies this installation to CloudChromium.">
+      System ID
+    </message>
+    <message name="IDS_SETTINGS_CLOUD_ACCOUNT_SYSTEM_ID_NONE" desc="Cloud Chromium: Shown when this installation has no system ID yet.">
+      Not registered yet
+    </message>
+    <message name="IDS_SETTINGS_CLOUD_ACCOUNT_SANDBOX" desc="Cloud Chromium: Label for the status of the cloud sandbox that belongs to this installation or account.">
+      Cloud sandbox
+    </message>
+    <message name="IDS_SETTINGS_CLOUD_ACCOUNT_SANDBOX_NONE" desc="Cloud Chromium: Cloud sandbox status: it has not been requested yet.">
+      Not started
+    </message>
+    <message name="IDS_SETTINGS_CLOUD_ACCOUNT_SANDBOX_RUNNING" desc="Cloud Chromium: Cloud sandbox status: it is running.">
+      Running
+    </message>
+    <message name="IDS_SETTINGS_CLOUD_ACCOUNT_SANDBOX_WAITLIST" desc="Cloud Chromium: Cloud sandbox status: this installation is waiting to be approved.">
+      Waiting for approval
+    </message>
+    <message name="IDS_SETTINGS_CLOUD_ACCOUNT_SANDBOX_ERROR" desc="Cloud Chromium: Cloud sandbox status: it could not be reached or started.">
+      Unavailable
+    </message>
+    <message name="IDS_SETTINGS_CLOUD_ACCOUNT_TAB_SYNC" desc="Cloud Chromium: Label for the toggle that syncs the open tabs of this profile to the CloudChromium account.">
+      Sync open tabs
+    </message>
+    <message name="IDS_SETTINGS_CLOUD_ACCOUNT_TAB_SYNC_DESCRIPTION" desc="Cloud Chromium: Sub-label for the Sync open tabs toggle.">
+      Your open tabs appear under Spaces on your other devices. Applies while you are signed in.
+    </message>
+    <message name="IDS_SETTINGS_CLOUD_ANALYTICS_TITLE" desc="Cloud Chromium: Heading of the usage statistics section in the CloudChromium account settings.">
+      Usage statistics
+    </message>
+    <message name="IDS_SETTINGS_CLOUD_ANALYTICS_TOGGLE" desc="Cloud Chromium: Label for the switch that allows anonymous usage statistics. Off until the user turns it on.">
+      Share anonymous usage statistics
+    </message>
+    <message name="IDS_SETTINGS_CLOUD_ANALYTICS_DESCRIPTION" desc="Cloud Chromium: Sub-label for the usage statistics switch. Says what is counted and what is never collected.">
+      Off unless you turn it on. Counts which features are used and fixed error codes, with this version and your operating system. Never web addresses, page titles, searches, names, prompts, page content or your account.
+    </message>
+    <message name="IDS_SETTINGS_CLOUD_ANALYTICS_LINK" desc="Cloud Chromium: Link text next to the usage statistics switch that opens the privacy page listing everything that is collected.">
+      What is collected and how it is handled
+    </message>
+    <message name="IDS_SETTINGS_CLOUD_ANALYTICS_BLOCKED" desc="Cloud Chromium: Shown instead of the usage statistics switch when this browser was started for automation or tests, which never send statistics.">
+      Usage statistics are never sent from automated or test launches, so they cannot be turned on in this one.
+    </message>
+    <message name="IDS_SETTINGS_CLOUD_ACCOUNT_PROFILE_SYNC" desc="Cloud Chromium: Label for the toggle that lists this profile under Profiles on your account on the other devices. It only hides or shows the profile; it does not stop syncing or delete anything.">
+      Show this profile on my other devices
+    </message>
+    <message name="IDS_SETTINGS_CLOUD_ACCOUNT_PROFILE_SYNC_DESCRIPTION" desc="Cloud Chromium: Sub-label for the toggle that shows this profile on the other devices. Says plainly that turning it off only hides the profile.">
+      Lists this profile's name and picture under "Profiles on your account" on your other devices, so you can add a matching profile there. Turning this off only hides it from that list. It does not stop this profile from syncing and does not delete anything from your account. To remove its data from your account, use "Delete synced data" below.
+    </message>
+    <message name="IDS_SETTINGS_CLOUD_ACCOUNT_DELETE_PROFILE_DATA" desc="Cloud Chromium: Label of the row with the button that deletes this profile's synced data from the account.">
+      Delete this profile's synced data
+    </message>
+    <message name="IDS_SETTINGS_CLOUD_ACCOUNT_DELETE_PROFILE_DATA_DESCRIPTION" desc="Cloud Chromium: Sub-label of the delete synced data row. Says what is deleted and what is not.">
+      Permanently deletes what this profile has synced to your account: history, bookmarks, passwords, open tabs and the rest. Syncing stops for this profile on all your devices until you turn it on again. Each device keeps the history of the pages visited on it. History that came from your other devices, and bookmarks, passwords and other items kept in your account storage, are removed from the devices that have this profile.
+    </message>
+    <message name="IDS_SETTINGS_CLOUD_ACCOUNT_DELETE_PROFILE_DATA_BUTTON" desc="Cloud Chromium: Button that opens the confirmation for deleting this profile's synced data.">
+      Delete synced data
+    </message>
+    <message name="IDS_SETTINGS_CLOUD_ACCOUNT_DELETE_PROFILE_DATA_TITLE" desc="Cloud Chromium: Title of the confirmation dialog for deleting this profile's synced data from the account.">
+      Delete this profile's synced data?
+    </message>
+    <message name="IDS_SETTINGS_CLOUD_ACCOUNT_DELETE_PROFILE_DATA_BODY" desc="Cloud Chromium: Body of the confirmation dialog for deleting this profile's synced data from the account.">
+      This permanently deletes everything this profile has synced to your CloudChromium account: history, bookmarks, passwords, open tabs, settings and the rest. It cannot be undone. This profile stops syncing here and on your other devices, and it is removed from "Profiles on your account". Each device keeps the history of the pages visited on it, but history that came from your other devices, and bookmarks, passwords and other items kept in your account storage, are removed from the devices that have this profile. You can turn sync on again later; it then starts from nothing.
+    </message>
+    <message name="IDS_SETTINGS_CLOUD_ACCOUNT_DELETE_PROFILE_DATA_CONFIRM" desc="Cloud Chromium: Button in the confirmation dialog that deletes this profile's synced data from the account.">
+      Delete from account
+    </message>
+    <message name="IDS_SETTINGS_CLOUD_ACCOUNT_DELETE_PROFILE_DATA_DELETING" desc="Cloud Chromium: Shown on the delete button while the account is deleting this profile's synced data.">
+      Deleting...
+    </message>
+    <message name="IDS_SETTINGS_CLOUD_ACCOUNT_DELETE_PROFILE_DATA_FAILED" desc="Cloud Chromium: Shown when this profile's synced data could not be deleted from the account.">
+      Could not delete the synced data. Nothing was changed. Check your connection and try again.
+    </message>
+    <message name="IDS_SETTINGS_CLOUD_ACCOUNT_DELETE_PROFILE_DATA_DONE" desc="Cloud Chromium: Shown after this profile's synced data was deleted from the account.">
+      This profile's synced data was deleted from your account. It no longer syncs.
+    </message>
+    <message name="IDS_SETTINGS_CLOUD_ACCOUNT_SYNC_ENDED" desc="Cloud Chromium: Heading of the row shown instead of the sync settings after this profile's synced data was deleted from the account.">
+      Sync is off for this profile
+    </message>
+    <message name="IDS_SETTINGS_CLOUD_ACCOUNT_SYNC_ENDED_DESCRIPTION" desc="Cloud Chromium: Explains that this profile no longer syncs after its synced data was deleted, and what turning sync on again does.">
+      This profile's synced data was deleted from your account, and it does not sync. If you turn sync on again, it starts from nothing and uploads what is on this device.
+    </message>
+    <message name="IDS_SETTINGS_CLOUD_ACCOUNT_TURN_ON_PROFILE_SYNC" desc="Cloud Chromium: Button that turns sync on again for a profile whose synced data was deleted.">
+      Turn on sync
+    </message>
+    <message name="IDS_SETTINGS_CLOUD_ACCOUNT_PROFILES_ON_ACCOUNT" desc="Cloud Chromium: Heading of the list of profiles that belong to the CloudChromium account and are not on this device yet.">
+      Profiles on your account
+    </message>
+    <message name="IDS_SETTINGS_CLOUD_ACCOUNT_PROFILES_ON_ACCOUNT_DESCRIPTION" desc="Cloud Chromium: Explains Profiles on your account.">
+      Add a profile from your account to this device.
+    </message>
+    <message name="IDS_SETTINGS_CLOUD_ACCOUNT_ADD_PROFILE" desc="Cloud Chromium: Button that creates a local profile for a profile of the CloudChromium account.">
+      Add to this device
     </message>
 
     <!-- Performance Page -->

@@ -434,6 +434,23 @@ function createRoutes(): SettingsRoutes {
         loadTimeData.getString('performancePageTitle'), 'settings:speed');
   }
 
+  // Cloud Chromium: the CloudChromium account replaces "You and Google".
+  r.CLOUD_ACCOUNT = r.BASIC.createSection(
+      '/cloudAccount', 'cloudAccount',
+      loadTimeData.getString('cloudAccountPageTitle'), 'settings:person');
+
+  // Cloud Chromium: the person's own computers. Not in Incognito or Guest.
+  if (loadTimeData.getBoolean('showMachines')) {
+    r.MACHINES = r.BASIC.createSection(
+        '/machines', 'machines', loadTimeData.getString('machinesPageTitle'),
+        'cr:computer');
+  }
+
+  // Cloud Chromium: experimental features.
+  r.LABS = r.BASIC.createSection(
+      '/labs', 'labs', loadTimeData.getString('labsPageTitle'),
+      'settings20:stream-science');
+
   return r as unknown as SettingsRoutes;
 }
 
@@ -467,8 +484,10 @@ export let routes: SettingsRoutes = Router.getInstance().getRoutes();
 // Returns the "effective" route when at chrome://settings/.
 export function getTopLevelRoute(): Route {
   if (!loadTimeData.getBoolean('isGuest')) {
-    return loadTimeData.getString('settingsRefresh2026') !== '' ? routes.BASIC :
-                                                                  routes.PEOPLE;
+    // Google sign-in is hidden, so there is no "You and Google" section.
+    return loadTimeData.getString('settingsRefresh2026') !== '' ?
+        routes.BASIC :
+        (routes.PEOPLE || routes.CLOUD_ACCOUNT);
   }
 
   let guestTopLevelRoute = routes.SEARCH;

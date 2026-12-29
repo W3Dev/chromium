@@ -57,6 +57,7 @@ void FindBarOwnerViews::OnFindBarVisibilityChanged(gfx::Rect visible_bounds) {
       ->OnFindBarVisibleBoundsChanged(visible_bounds);
   FindBarController::From(browser_view_->browser())
       ->OnFindBarVisibilityChanged();
+  browser_view_->OnFindBarBoundsForAgentNotices(visible_bounds);
 }
 
 void FindBarOwnerViews::CloseOverlappingBubbles() {

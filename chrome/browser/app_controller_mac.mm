@@ -45,6 +45,7 @@
 #include "chrome/browser/browser_features.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/browser_process_platform_part.h"
+#include "chrome/browser/cloud_chrome/onboarding/onboarding_host.h"
 #include "chrome/browser/command_updater_impl.h"
 #include "chrome/browser/download/download_core_service.h"
 #include "chrome/browser/download/download_core_service_factory.h"
@@ -1725,6 +1726,14 @@ class AppControllerProfileObserver : public ProfileAttributesStorage::Observer,
     return;
   }
 
+  // The rest needs a browser window, which waits for Cloud Chromium's first-run
+  // onboarding.
+  if (auto* onboarding = cloud_chrome::onboarding::OnboardingHost::Get();
+      onboarding && onboarding->first_run()) {
+    onboarding->Activate();
+    return;
+  }
+
   if (unsafeLastProfile && !lastProfile) {
     // The profile is disallowed by policy (locked or guest mode disabled).
     ProfilePicker::Show(ProfilePicker::Params::FromEntryPoint(
@@ -1863,6 +1872,13 @@ class AppControllerProfileObserver : public ProfileAttributesStorage::Observer,
   // to prevent AppKit from doing anything.
   if (browser_shutdown::IsTryingToQuit())
     return NO;
+
+  // Cloud Chromium's onboarding window stands alone until it is closed.
+  if (auto* onboarding = cloud_chrome::onboarding::OnboardingHost::Get();
+      onboarding && onboarding->first_run()) {
+    onboarding->Activate();
+    return NO;
+  }
 
   // Bring all browser windows to the front. Specifically, this brings them in
   // front of any app windows. FocusWindowSet will also unminimize the most

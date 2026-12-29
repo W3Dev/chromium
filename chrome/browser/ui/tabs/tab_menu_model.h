@@ -98,6 +98,8 @@ class TabMenuModel : public ui::SimpleMenuModel {
   extensions::ContextMenuMatcher* GetMatcherIfExtension(size_t index) const;
 #endif
 
+  // CloudChromium: the computers this tab can be moved to.
+  std::unique_ptr<ui::SimpleMenuModel> cloud_tab_submenu_;
   std::unique_ptr<ui::SimpleMenuModel> add_to_existing_group_submenu_;
   std::unique_ptr<ui::SimpleMenuModel> add_to_existing_window_submenu_;
   std::unique_ptr<ui::SimpleMenuModel>

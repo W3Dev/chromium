@@ -16,6 +16,8 @@
 #include "components/tabs/public/tab_interface.h"
 #include "components/url_matcher/url_matcher.h"
 #include "components/url_matcher/url_util.h"
+#include "content/public/browser/navigation_controller.h"
+#include "content/public/browser/navigation_entry.h"
 #include "content/public/browser/web_contents.h"
 
 #if BUILDFLAG(IS_ANDROID)
@@ -164,7 +166,8 @@ bool DiscardEligibilityPolicy::IsDiscardAllowed(
   const auto* live_state_data =
       PageLiveStateDecorator::Data::FromPageNode(page_node);
   if (live_state_data) {
-    if (!live_state_data->IsAutoDiscardable() ||
+    if (live_state_data->HasAgentTask() ||
+        !live_state_data->IsAutoDiscardable() ||
         live_state_data->IsPinnedTab()) {
       return false;
     }
@@ -245,6 +248,30 @@ DiscardEligibilityPolicy::CanDiscardWithCustomRecentVisibilityWindow(
     add_reason(CannotDiscardReason::kAlreadyDiscarded);
     return CanDiscardResult::kDisallowed;
   }
+
+  // Check before the external and frozen-growth fast paths.
+  if (live_state_data && live_state_data->HasAgentTask()) {
+    add_reason(CannotDiscardReason::kAgentTask);
+    return CanDiscardResult::kDisallowed;
+  }
+#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC)
+  if (discard_reason != DiscardReason::EXTERNAL) {
+    if (auto contents = page_node->GetWebContents()) {
+      const auto* entry = contents->GetController().GetLastCommittedEntry();
+      if ((entry && entry->GetHasPostData()) ||
+          contents->NeedToFireBeforeUnload()) {
+        add_reason(CannotDiscardReason::kPageState);
+        return CanDiscardResult::kDisallowed;
+      }
+    }
+    if (discard_reason == DiscardReason::FROZEN_WITH_GROWING_MEMORY &&
+        (page_node->HadUserEdits() || page_node->HadFormInteraction() ||
+         page_node->UsesWebRTC() || WillDiscardBePerceptible(page_node))) {
+      add_reason(CannotDiscardReason::kBackgroundActivity);
+      return CanDiscardResult::kDisallowed;
+    }
+  }
+#endif
 
   bool is_proactive_or_suggested;
   switch (discard_reason) {

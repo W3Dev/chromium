@@ -2,6 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include "chrome/browser/cloud_chrome/cloud_browsing.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_features.h"
 
 #include <memory>
@@ -663,6 +664,12 @@ void BrowserWindowFeatures::Init(BrowserWindowInterface* browser) {
                 SessionServiceFactory::GetForProfile(browser_->GetProfile()),
                 browser_->GetSessionID(), restored_state_collapsed,
                 restored_state_uncollapsed_width);
+    // Cloud Chromium: the Space layout replaces the stock tab strip with a
+    // full-height vertical sidebar while Spaces are on (the default).
+    if (browser->GetType() == BrowserWindowInterface::TYPE_NORMAL &&
+        cloud_chrome::IsSpaceLayoutEnabled(profile)) {
+      vertical_tab_strip_state_controller_->ForceVerticalTabsForSpaceLayout();
+    }
 
     // This relies on the vertical tab strip state controller.
     if (organizer_panel::IsOrganizerPanelFeatureEnabled()) {

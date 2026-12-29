@@ -221,6 +221,8 @@ if (!is_android) {
       "//ui/base/unowned_user_data",
     ]
     deps = [
+      "//chrome/browser/ui/webui/cloud_tab:mojo_bindings",
+      "//chrome/browser/cloud_chrome/vector_icons",
       "//chrome/app:generated_resources",
       "//chrome/browser/favicon",
       "//chrome/browser/profiles:profile",
@@ -281,6 +283,7 @@ if (!is_android) {
     sources = [ "browser_actions.cc" ]
     public_deps = [ "//base" ]
     deps = [
+      "//chrome/browser/cloud_chrome/vector_icons",
       ":accelerator_table",
       ":browser_actions",
       ":browser_command_controller",
@@ -298,6 +301,8 @@ if (!is_android) {
       "//chrome/app/vector_icons",
       "//chrome/browser/ai",
       "//chrome/browser/browsing_data",
+      "//chrome/browser/cloud_chrome:command_bar_spaces",
+      "//chrome/browser/cloud_chrome:update",
       "//chrome/browser/contextual_cueing",
       "//chrome/browser/contextual_tasks:ui",
       "//chrome/browser/devtools",
@@ -536,6 +541,8 @@ if (!is_android) {
     sources = [ "browser_live_tab_context.cc" ]
     public_deps = [ ":browser_live_tab_context" ]
     deps = [
+      "//chrome/browser/cloud_chrome:spaces",
+      "//chrome/browser:global_features",
       ":browser_commands",
       ":browser_init_state",
       ":browser_tab_strip",
@@ -776,6 +783,9 @@ if (!is_android) {
     sources = [ "browser_commands.cc" ]
     public_deps = [ ":browser_commands" ]
     deps = [
+      "//chrome/browser/ui/webui/cloud_tab:mojo_bindings",
+      "//chrome/browser/cloud_chrome:cloud_browsing",
+      "//chrome/browser/cloud_chrome:spaces",
       ":accelerator_utils_headers",
       ":browser_command_controller",
       ":browser_element_identifiers",

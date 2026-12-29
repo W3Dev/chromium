@@ -42,7 +42,10 @@ export interface SettingsRoutes {
   GLIC_SECTION: Route;
   IDENTITY_DOCS: Route;
   INLINE_CUE_MENU: Route;
+  CLOUD_ACCOUNT: Route;
+  LABS: Route;
   LANGUAGES: Route;
+  MACHINES: Route;
   MANAGE_PROFILE: Route;
   OFFERS_AND_LOYALTY_CARDS: Route;
   OFFER_WRITING_HELP: Route;

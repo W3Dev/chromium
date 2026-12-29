@@ -100,6 +100,9 @@ namespace {
 
 constexpr const char* kMhtml = "mhtml";
 constexpr int kDefaultScreenshotQuality = 80;
+constexpr base::TimeDelta kDefaultScreencastMinCapturePeriod =
+    base::Milliseconds(10);
+constexpr int kMaxScreencastFrameRate = 60;
 constexpr char kCommandIsOnlyAvailableAtTopTarget[] =
     "Command can only be executed on top-level targets";
 constexpr char kErrorNotAttached[] = "Not attached to a page";
@@ -525,6 +528,7 @@ struct PageHandler::PendingScreenshotRequest {
   base::ScopedClosureRunner capturer_handle;
   PageHandler::BitmapEncoder encoder;
   std::unique_ptr<CaptureScreenshotCallback> callback;
+  uint64_t original_device_metrics_revision = 0;
   blink::DeviceEmulationParams original_emulation_params;
   std::optional<blink::web_pref::WebPreferences> original_web_prefs;
   gfx::Size original_view_size;
@@ -1559,6 +1563,8 @@ void PageHandler::CaptureScreenshot(
   // Welcome to the neural net of capturing screenshot while emulating device
   // metrics!
   bool emulation_enabled = emulation_handler_->device_emulation_enabled();
+  pending_request->original_device_metrics_revision =
+      emulation_handler_->device_metrics_revision();
   pending_request->original_emulation_params =
       emulation_handler_->GetDeviceEmulationParams();
   const blink::DeviceEmulationParams& original_params =
@@ -1700,7 +1706,8 @@ Response PageHandler::StartScreencast(std::optional<std::string> format,
                                       std::optional<int> max_height,
                                       std::optional<int> every_nth_frame,
                                       std::optional<int> max_frames_in_flight,
-                                      std::optional<bool> send_last_frame) {
+                                      std::optional<bool> send_last_frame,
+                                      std::optional<int> frame_rate) {
   if (screencast_encoder_ || media_recorder_) {
     return Response::ServerError("Screencast is already active");
   }
@@ -1719,6 +1726,11 @@ Response PageHandler::StartScreencast(std::optional<std::string> format,
   }
   if (every_nth_frame.has_value() && every_nth_frame.value() <= 0) {
     return Response::InvalidParams("everyNthFrame must be a positive integer");
+  }
+  if (frame_rate.has_value() &&
+      (frame_rate.value() <= 0 ||
+       frame_rate.value() > kMaxScreencastFrameRate)) {
+    return Response::InvalidParams("frameRate must be between 1 and 60");
   }
 
   auto encoder =
@@ -1758,7 +1770,19 @@ Response PageHandler::StartScreencast(std::optional<std::string> format,
     video_consumer_->SetMinAndMaxFrameSize(snapshot_size, snapshot_size);
   }
 
+  // Continuous refresh is opt-in so ordinary DevTools screencasts remain
+  // damage-driven. Refresh requests go through the native FrameSink capturer;
+  // the capture period bounds the best-effort target rate.
+  const base::TimeDelta capture_period =
+      frame_rate ? base::Hertz(*frame_rate)
+                 : kDefaultScreencastMinCapturePeriod;
+  video_consumer_->SetMinCapturePeriod(capture_period);
   video_consumer_->StartCapture();
+  if (frame_rate) {
+    screencast_refresh_timer_.Start(
+        FROM_HERE, capture_period, this,
+        &PageHandler::RequestScreencastRefreshFrame);
+  }
 
   return Response::Success();
 }
@@ -1968,6 +1992,7 @@ void PageHandler::OnMediaRecorderFlushed() {
 }
 
 Response PageHandler::StopScreencast() {
+  screencast_refresh_timer_.Stop();
   screencast_encoder_.Reset();
   last_frame_metadata_.reset();
   last_frame_ = SkBitmap();
@@ -2093,6 +2118,13 @@ bool PageHandler::EnoughScreencastFramesInFlight() {
   return frames_in_flight_ >= max_frames_in_flight_;
 }
 
+void PageHandler::RequestScreencastRefreshFrame() {
+  if (!screencast_encoder_ || EnoughScreencastFramesInFlight()) {
+    return;
+  }
+  video_consumer_->RequestRefreshFrame();
+}
+
 void PageHandler::OnFrameFromVideoConsumer(
     scoped_refptr<media::VideoFrame> frame) {
   if (!host_) {
@@ -2200,7 +2232,11 @@ void PageHandler::ScreencastFrameEncoded(
 void PageHandler::ScreenshotCaptured(
     std::unique_ptr<PendingScreenshotRequest> request,
     const gfx::Image& image) {
-  if (request->original_view_size.width()) {
+  // A client may have resized the page while the compositor copied the image.
+  // Restoring the previous metrics would undo the more recent client request.
+  if (request->original_view_size.width() &&
+      request->original_device_metrics_revision ==
+          emulation_handler_->device_metrics_revision()) {
     // The view is gone if the renderer exited before the capture completed.
     if (RenderWidgetHostViewBase* view =
             host_->GetRenderWidgetHost()->GetView()) {

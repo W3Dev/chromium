@@ -268,6 +268,7 @@ class FreezingPolicy : public PageNodeObserver,
   void OnIsCapturingAudioChanged(const PageNode* page_node) override;
   void OnIsBeingMirroredChanged(const PageNode* page_node) override;
   void OnIsCapturingWindowChanged(const PageNode* page_node) override;
+  void OnHasAgentTaskChanged(const PageNode* page_node) override;
   void OnIsCapturingDisplayChanged(const PageNode* page_node) override;
 
   // NodeDataDescriber:

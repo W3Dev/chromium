@@ -20,6 +20,7 @@
 #include "components/signin/public/identity_manager/account_managed_status_finder_outcome.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
 #include "components/sync/engine/connection_status.h"
+#include "components/sync/service/sync_custom_account_source.h"
 #include "components/sync/service/sync_token_status.h"
 #include "google_apis/gaia/google_service_auth_error.h"
 #include "net/base/backoff_entry.h"
@@ -67,9 +68,13 @@ class SyncAuthManager : public signin::IdentityManager::Observer {
   // `identity_manager` may be null (this is the case if local Sync is enabled),
   // but if non-null, must outlive this object. `delegate` must not be null and
   // must outlive this object.
+  // CloudChromium: if `custom_account_source` is given, it replaces the Google
+  // primary account and OAuth as the source of the account and its token.
   SyncAuthManager(signin::IdentityManager* identity_manager,
                   Delegate* delegate,
-                  base::TimeDelta account_managed_status_finder_timeout);
+                  base::TimeDelta account_managed_status_finder_timeout,
+                  std::unique_ptr<SyncCustomAccountSource>
+                      custom_account_source = nullptr);
 
   SyncAuthManager(const SyncAuthManager&) = delete;
   SyncAuthManager& operator=(const SyncAuthManager&) = delete;
@@ -86,6 +91,11 @@ class SyncAuthManager : public signin::IdentityManager::Observer {
   // Returns whether all relevant account information as returned by
   // GetActiveAccountInfo() has been fully loaded.
   bool IsActiveAccountInfoFullyLoaded() const;
+
+  // CloudChromium: the custom account source, or null for Google accounts.
+  SyncCustomAccountSource* custom_account_source() const {
+    return custom_account_source_.get();
+  }
 
   // Returns the account which should be used when communicating with the Sync
   // server. Note that this account may not be blessed for Sync-the-feature.
@@ -202,6 +212,13 @@ class SyncAuthManager : public signin::IdentityManager::Observer {
   // anything about any scheduled or ongoing request.
   void InvalidateAccessToken();
 
+  // CloudChromium: the custom account source reported a change.
+  void OnCustomAccountChanged();
+  // CloudChromium: whether an access token request is in flight.
+  bool IsFetchingAccessToken() const;
+  // The account to sync with: DetermineAccountToUse() or the custom source's.
+  SyncAccountInfo DetermineAccount() const;
+
   // Clears any access token we have, and cancels any pending or scheduled
   // request for one.
   void ClearAccessTokenAndRequest();
@@ -228,6 +245,8 @@ class SyncAuthManager : public signin::IdentityManager::Observer {
                           signin::IdentityManager::Observer>
       identity_manager_observation_{this};
   const raw_ptr<Delegate> delegate_;
+  // CloudChromium: see the constructor. Null for Google accounts.
+  std::unique_ptr<SyncCustomAccountSource> custom_account_source_;
 
   bool registered_for_auth_notifications_ = false;
 
@@ -257,6 +276,8 @@ class SyncAuthManager : public signin::IdentityManager::Observer {
   // Pending request for an access token. Non-null iff there is a request
   // ongoing.
   std::unique_ptr<signin::AccessTokenFetcher> ongoing_access_token_fetch_;
+  // CloudChromium: the same, for a request to `custom_account_source_`.
+  bool ongoing_custom_access_token_fetch_ = false;
 
   // If `RequestAccessTokenNow()` fails with transient error then retry
   // requesting access token with exponential backoff.

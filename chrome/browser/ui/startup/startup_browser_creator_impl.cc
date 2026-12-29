@@ -24,6 +24,7 @@
 #include "build/build_config.h"
 #include "chrome/browser/apps/platform_apps/install_chrome_app.h"
 #include "chrome/browser/browser_process.h"
+#include "chrome/browser/cloud_chrome/spaces/space_browser_service.h"  // nogncheck
 #include "chrome/browser/custom_handlers/protocol_handler_registry_factory.h"
 #include "chrome/browser/defaults.h"
 #include "chrome/browser/headless/headless_command_processor.h"
@@ -145,7 +146,10 @@ BrowserWindowInterface* GetExistingBrowserForOpenBehavior(
   ProfileBrowserCollection::GetForProfile(profile)->ForEach(
       [&](BrowserWindowInterface* window) {
         if (window->GetType() != BrowserWindowInterface::Type::TYPE_NORMAL ||
-            window->IsDeleteScheduled()) {
+            window->IsDeleteScheduled() ||
+            // An agent's window: another program's link does not go there.
+            cloud_chrome::spaces::SpaceBrowserService::IsAgentOnlyWindow(
+                window)) {
           return true;
         }
         workspace_browser = window;
@@ -197,7 +201,9 @@ BrowserWindowInterface* GetExistingBrowserForOpenBehavior(
             return true;
           }
 
-          if (window->GetType() != BrowserWindowInterface::Type::TYPE_NORMAL) {
+          if (window->GetType() != BrowserWindowInterface::Type::TYPE_NORMAL ||
+              cloud_chrome::spaces::SpaceBrowserService::IsAgentOnlyWindow(
+                  window)) {
             return true;
           }
 

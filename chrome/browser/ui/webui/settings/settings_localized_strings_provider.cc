@@ -23,6 +23,7 @@
 #include "build/buildflag.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/browser_process_platform_part.h"
+#include "chrome/browser/cloud_chrome/update/cloud_update_service.h"
 #include "chrome/browser/content_settings/host_content_settings_map_factory.h"
 #include "chrome/browser/contextual_cueing/features.h"
 #include "chrome/browser/enterprise/browser_management/management_identity.h"
@@ -351,6 +352,38 @@ void AddAboutStrings(content::WebUIDataSource* html_source, Profile* profile) {
 #endif
 
   std::u16string browser_version = VersionUI::GetAnnotatedVersionStringForUi();
+#if !BUILDFLAG(IS_ANDROID)
+  // CloudChromium: the release this build came from and its update state.
+  if (auto* cloud_update = cloud_chrome::update::CloudUpdateService::Get()) {
+    const auto& update = cloud_update->status();
+    using State = cloud_chrome::update::CloudUpdateService::State;
+    if (!update.current_tag.empty()) {
+      browser_version += u" \u00b7 CloudChromium " +
+                         base::UTF8ToUTF16(update.current_tag);
+    }
+    switch (update.state) {
+      case State::kUpdateAvailable:
+        browser_version += u" \u00b7 Update available: " +
+                           base::UTF8ToUTF16(update.available_tag) +
+                           u" (open the app menu to download it)";
+        break;
+      case State::kUpToDate:
+        browser_version += u" \u00b7 Up to date";
+        break;
+      case State::kError:
+        browser_version += u" \u00b7 Update check failed: " +
+                           base::UTF8ToUTF16(update.error);
+        break;
+      case State::kOff:
+        browser_version += u" \u00b7 Updates off: " +
+                           base::UTF8ToUTF16(update.off_reason);
+        break;
+      case State::kIdle:
+      case State::kChecking:
+        break;
+    }
+  }
+#endif
 
   html_source->AddString("aboutBrowserVersion", browser_version);
   html_source->AddString(
@@ -609,6 +642,8 @@ void AddAppearanceStrings(content::WebUIDataSource* html_source,
       {"darkMode", IDS_NTP_CUSTOMIZE_CHROME_COLOR_SCHEME_MODE_DARK_LABEL},
       {"systemMode", IDS_NTP_CUSTOMIZE_CHROME_COLOR_SCHEME_MODE_SYSTEM_LABEL},
       {"showHomeButton", IDS_SETTINGS_SHOW_HOME_BUTTON},
+      {"spacesToggle", IDS_SETTINGS_SPACES_TOGGLE},
+      {"spacesToggleSubLabel", IDS_SETTINGS_SPACES_TOGGLE_SUBLABEL},
       {"showBookmarksBar", IDS_SETTINGS_SHOW_BOOKMARKS_BAR},
       {"bookmarksBar", IDS_SETTINGS_BOOKMARKS_BAR},
       {"bookmarksBarAlwaysShow", IDS_SETTINGS_BOOKMARKS_BAR_ALWAYS_SHOW},
@@ -1386,6 +1421,128 @@ void AddPerformanceStrings(content::WebUIDataSource* html_source) {
       {"performancePageTitle", IDS_SETTINGS_PERFORMANCE_PAGE_TITLE},
       {"performanceGeneralPageTitle",
        IDS_SETTINGS_PERFORMANCE_GENERAL_PAGE_TITLE},
+      {"machinesPageTitle", IDS_SETTINGS_MACHINES_PAGE_TITLE},
+      {"machinesDescription", IDS_SETTINGS_MACHINES_DESCRIPTION},
+      {"machinesNone", IDS_SETTINGS_MACHINES_NONE},
+      {"machinesHowTo", IDS_SETTINGS_MACHINES_HOW_TO},
+      {"machinesAdd", IDS_SETTINGS_MACHINES_ADD},
+      {"machinesRename", IDS_SETTINGS_MACHINES_RENAME},
+      {"machinesRemove", IDS_SETTINGS_MACHINES_REMOVE},
+      {"machinesAdded", IDS_SETTINGS_MACHINES_ADDED},
+      {"machinesNotTold", IDS_SETTINGS_MACHINES_NOT_TOLD},
+      {"machinesCloud", IDS_SETTINGS_MACHINES_CLOUD},
+      {"machinesCloudOff", IDS_SETTINGS_MACHINES_CLOUD_OFF},
+      {"machinesCloudOn", IDS_SETTINGS_MACHINES_CLOUD_ON},
+      {"machinesCloudStatus", IDS_SETTINGS_MACHINES_CLOUD_STATUS},
+      {"machinesCloudSetUp", IDS_SETTINGS_MACHINES_CLOUD_SET_UP},
+      {"machinesHostTitle", IDS_SETTINGS_MACHINES_HOST_TITLE},
+      {"machinesHostChecking", IDS_SETTINGS_MACHINES_HOST_CHECKING},
+      {"machinesHostNoProgram", IDS_SETTINGS_MACHINES_HOST_NO_PROGRAM},
+      {"machinesHostTurningOn", IDS_SETTINGS_MACHINES_HOST_TURNING_ON},
+      {"machinesHostTurningOff", IDS_SETTINGS_MACHINES_HOST_TURNING_OFF},
+      {"machinesHostOn", IDS_SETTINGS_MACHINES_HOST_ON},
+      {"machinesHostOff", IDS_SETTINGS_MACHINES_HOST_OFF},
+      {"machinesHostDescription", IDS_SETTINGS_MACHINES_HOST_DESCRIPTION},
+      {"machinesHostTurnOn", IDS_SETTINGS_MACHINES_HOST_TURN_ON},
+      {"machinesHostTurnOff", IDS_SETTINGS_MACHINES_HOST_TURN_OFF},
+      {"machinesHostWarning", IDS_SETTINGS_MACHINES_HOST_WARNING},
+      {"machinesHostNotes", IDS_SETTINGS_MACHINES_HOST_NOTES},
+      {"machinesHostProblem", IDS_SETTINGS_MACHINES_HOST_PROBLEM},
+      {"machinesHostLinkTitle", IDS_SETTINGS_MACHINES_HOST_LINK_TITLE},
+      {"machinesHostLinkHelp", IDS_SETTINGS_MACHINES_HOST_LINK_HELP},
+      {"machinesHostCodeLabel", IDS_SETTINGS_MACHINES_HOST_CODE_LABEL},
+      {"machinesHostTyped", IDS_SETTINGS_MACHINES_HOST_TYPED},
+      {"machinesHostCopy", IDS_SETTINGS_MACHINES_HOST_COPY},
+      {"machinesHostPaired", IDS_SETTINGS_MACHINES_HOST_PAIRED},
+      {"machinesHostBrowsers", IDS_SETTINGS_MACHINES_HOST_BROWSERS},
+      {"machinesHostNoBrowsers", IDS_SETTINGS_MACHINES_HOST_NO_BROWSERS},
+      {"machinesHostAddBrowser", IDS_SETTINGS_MACHINES_HOST_ADD_BROWSER},
+      {"machinesHostRemoveBody", IDS_SETTINGS_MACHINES_HOST_REMOVE_BODY},
+      {"machinesConfirmTitle", IDS_SETTINGS_MACHINES_CONFIRM_TITLE},
+      {"machinesConfirmBody", IDS_SETTINGS_MACHINES_CONFIRM_BODY},
+      {"machinesConfirmKnown", IDS_SETTINGS_MACHINES_CONFIRM_KNOWN},
+      {"machinesConfirmId", IDS_SETTINGS_MACHINES_CONFIRM_ID},
+      {"machinesAddHelp", IDS_SETTINGS_MACHINES_ADD_HELP},
+      {"machinesLink", IDS_SETTINGS_MACHINES_LINK},
+      {"machinesAddress", IDS_SETTINGS_MACHINES_ADDRESS},
+      {"machinesCode", IDS_SETTINGS_MACHINES_CODE},
+      {"machinesUseAddress", IDS_SETTINGS_MACHINES_USE_ADDRESS},
+      {"machinesUseLink", IDS_SETTINGS_MACHINES_USE_LINK},
+      {"machinesConnecting", IDS_SETTINGS_MACHINES_CONNECTING},
+      {"machinesNotMine", IDS_SETTINGS_MACHINES_NOT_MINE},
+      {"machinesPair", IDS_SETTINGS_MACHINES_PAIR},
+      {"machinesTryAgain", IDS_SETTINGS_MACHINES_TRY_AGAIN},
+      {"machinesNewLink", IDS_SETTINGS_MACHINES_NEW_LINK},
+      {"machinesContinue", IDS_SETTINGS_MACHINES_CONTINUE},
+      {"machinesRenameTitle", IDS_SETTINGS_MACHINES_RENAME_TITLE},
+      {"machinesName", IDS_SETTINGS_MACHINES_NAME},
+      {"machinesRemoveTitle", IDS_SETTINGS_MACHINES_REMOVE_TITLE},
+      {"machinesRemoveBody", IDS_SETTINGS_MACHINES_REMOVE_BODY},
+      {"labsPageTitle", IDS_SETTINGS_LABS_PAGE_TITLE},
+      {"cloudAccountSignedInAs", IDS_SETTINGS_CLOUD_ACCOUNT_SIGNED_IN_AS},
+      {"cloudAccountPageTitle", IDS_SETTINGS_CLOUD_ACCOUNT_PAGE_TITLE},
+      {"cloudAccountSignedOut", IDS_SETTINGS_CLOUD_ACCOUNT_SIGNED_OUT},
+      {"cloudAccountSignedOutDescription", IDS_SETTINGS_CLOUD_ACCOUNT_SIGNED_OUT_DESCRIPTION},
+      {"cloudAccountSignIn", IDS_SETTINGS_CLOUD_ACCOUNT_SIGN_IN},
+      {"cloudAccountSigningIn", IDS_SETTINGS_CLOUD_ACCOUNT_SIGNING_IN},
+      {"cloudAccountCancel", IDS_SETTINGS_CLOUD_ACCOUNT_CANCEL},
+      {"cloudAccountSignOut", IDS_SETTINGS_CLOUD_ACCOUNT_SIGN_OUT},
+      {"cloudAccountLinkFailed", IDS_SETTINGS_CLOUD_ACCOUNT_LINK_FAILED},
+      {"cloudAccountSystemId", IDS_SETTINGS_CLOUD_ACCOUNT_SYSTEM_ID},
+      {"cloudAccountSystemIdNone", IDS_SETTINGS_CLOUD_ACCOUNT_SYSTEM_ID_NONE},
+      {"cloudAccountSandbox", IDS_SETTINGS_CLOUD_ACCOUNT_SANDBOX},
+      {"cloudAccountSandboxNone", IDS_SETTINGS_CLOUD_ACCOUNT_SANDBOX_NONE},
+      {"cloudAccountSandboxRunning", IDS_SETTINGS_CLOUD_ACCOUNT_SANDBOX_RUNNING},
+      {"cloudAccountSandboxWaitlist", IDS_SETTINGS_CLOUD_ACCOUNT_SANDBOX_WAITLIST},
+      {"cloudAccountSandboxError", IDS_SETTINGS_CLOUD_ACCOUNT_SANDBOX_ERROR},
+      {"cloudAccountTabSync", IDS_SETTINGS_CLOUD_ACCOUNT_TAB_SYNC},
+      {"cloudAccountTabSyncDescription", IDS_SETTINGS_CLOUD_ACCOUNT_TAB_SYNC_DESCRIPTION},
+      {"cloudAnalyticsTitle", IDS_SETTINGS_CLOUD_ANALYTICS_TITLE},
+      {"cloudAnalyticsToggle", IDS_SETTINGS_CLOUD_ANALYTICS_TOGGLE},
+      {"cloudAnalyticsDescription", IDS_SETTINGS_CLOUD_ANALYTICS_DESCRIPTION},
+      {"cloudAnalyticsLink", IDS_SETTINGS_CLOUD_ANALYTICS_LINK},
+      {"cloudAnalyticsBlocked", IDS_SETTINGS_CLOUD_ANALYTICS_BLOCKED},
+      {"cloudAccountProfileSync", IDS_SETTINGS_CLOUD_ACCOUNT_PROFILE_SYNC},
+      {"cloudAccountProfileSyncDescription", IDS_SETTINGS_CLOUD_ACCOUNT_PROFILE_SYNC_DESCRIPTION},
+      {"cloudAccountDeleteProfileData", IDS_SETTINGS_CLOUD_ACCOUNT_DELETE_PROFILE_DATA},
+      {"cloudAccountSyncEnded", IDS_SETTINGS_CLOUD_ACCOUNT_SYNC_ENDED},
+      {"cloudAccountSyncEndedDescription", IDS_SETTINGS_CLOUD_ACCOUNT_SYNC_ENDED_DESCRIPTION},
+      {"cloudAccountTurnOnProfileSync", IDS_SETTINGS_CLOUD_ACCOUNT_TURN_ON_PROFILE_SYNC},
+      {"cloudAccountDeleteProfileDataDescription", IDS_SETTINGS_CLOUD_ACCOUNT_DELETE_PROFILE_DATA_DESCRIPTION},
+      {"cloudAccountDeleteProfileDataButton", IDS_SETTINGS_CLOUD_ACCOUNT_DELETE_PROFILE_DATA_BUTTON},
+      {"cloudAccountDeleteProfileDataTitle", IDS_SETTINGS_CLOUD_ACCOUNT_DELETE_PROFILE_DATA_TITLE},
+      {"cloudAccountDeleteProfileDataBody", IDS_SETTINGS_CLOUD_ACCOUNT_DELETE_PROFILE_DATA_BODY},
+      {"cloudAccountDeleteProfileDataConfirm", IDS_SETTINGS_CLOUD_ACCOUNT_DELETE_PROFILE_DATA_CONFIRM},
+      {"cloudAccountDeleteProfileDataDeleting", IDS_SETTINGS_CLOUD_ACCOUNT_DELETE_PROFILE_DATA_DELETING},
+      {"cloudAccountDeleteProfileDataFailed", IDS_SETTINGS_CLOUD_ACCOUNT_DELETE_PROFILE_DATA_FAILED},
+      {"cloudAccountDeleteProfileDataDone", IDS_SETTINGS_CLOUD_ACCOUNT_DELETE_PROFILE_DATA_DONE},
+      {"cloudAccountProfilesOnAccount", IDS_SETTINGS_CLOUD_ACCOUNT_PROFILES_ON_ACCOUNT},
+      {"cloudAccountProfilesOnAccountDescription", IDS_SETTINGS_CLOUD_ACCOUNT_PROFILES_ON_ACCOUNT_DESCRIPTION},
+      {"cloudAccountAddProfile", IDS_SETTINGS_CLOUD_ACCOUNT_ADD_PROFILE},
+      {"labsCloudBrowsingTitle", IDS_SETTINGS_LABS_CLOUD_BROWSING_TITLE},
+      {"labsCloudBrowsingDescription",
+       IDS_SETTINGS_LABS_CLOUD_BROWSING_DESCRIPTION},
+      {"labsCloudBrowsingWhatOn", IDS_SETTINGS_LABS_CLOUD_BROWSING_WHAT_ON},
+      {"labsCloudBrowsingNotYet", IDS_SETTINGS_LABS_CLOUD_BROWSING_NOT_YET},
+      {"labsCloudBrowsingDocsLink",
+       IDS_SETTINGS_LABS_CLOUD_BROWSING_DOCS_LINK},
+      {"labsCloudBrowsingStatusLink",
+       IDS_SETTINGS_LABS_CLOUD_BROWSING_STATUS_LINK},
+      {"labsWelcomeGuideLink", IDS_SETTINGS_LABS_WELCOME_GUIDE_LINK},
+      {"localAgentsTitle", IDS_SETTINGS_LOCAL_AGENTS_TITLE},
+      {"localAgentsSwitch", IDS_SETTINGS_LOCAL_AGENTS_SWITCH},
+      {"localAgentsDescription", IDS_SETTINGS_LOCAL_AGENTS_DESCRIPTION},
+      {"localAgentsWarning", IDS_SETTINGS_LOCAL_AGENTS_WARNING},
+      {"localAgentsListTitle", IDS_SETTINGS_LOCAL_AGENTS_LIST_TITLE},
+      {"localAgentsListNote", IDS_SETTINGS_LOCAL_AGENTS_LIST_NOTE},
+      {"localAgentsConfirmBody", IDS_SETTINGS_LOCAL_AGENTS_CONFIRM_BODY},
+      {"localAgentsConfirmBodyMore",
+       IDS_SETTINGS_LOCAL_AGENTS_CONFIRM_BODY_MORE},
+      {"localAgentsConfirm", IDS_SETTINGS_LOCAL_AGENTS_CONFIRM},
+      {"localAgentsActivityTitle", IDS_SETTINGS_LOCAL_AGENTS_ACTIVITY_TITLE},
+      {"localAgentsActivityNote", IDS_SETTINGS_LOCAL_AGENTS_ACTIVITY_NOTE},
+      {"localAgentsActivityClear", IDS_SETTINGS_LOCAL_AGENTS_ACTIVITY_CLEAR},
+      {"localAgentsActivityEmpty", IDS_SETTINGS_LOCAL_AGENTS_ACTIVITY_EMPTY},
       {"memoryPageTitle", IDS_SETTINGS_PERFORMANCE_MEMORY_PAGE_TITLE},
       {"speedPageTitle", IDS_SETTINGS_PERFORMANCE_SPEED_PAGE_TITLE},
       {"memorySaverModeLabel",
@@ -1462,6 +1619,24 @@ void AddPerformanceStrings(content::WebUIDataSource* html_source) {
       {"cpuPerformanceTierUltra", IDS_SETTINGS_CPU_PERFORMANCE_TIER_ULTRA},
   };
   html_source->AddLocalizedStrings(kLocalizedStrings);
+  html_source->AddBoolean("showLocalAgents",
+                          BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC));
+  // CloudChromium: "Manage what you sync" and its encryption options.
+  html_source->AddString("cloudAccountSyncTitle", "Manage what you sync");
+  html_source->AddString(
+      "cloudAccountSyncDescription",
+      "Open tabs and this device sync after you sign in. Everything else is "
+      "off until you turn it on here, or choose Sync everything.");
+  html_source->AddString(
+      "cloudAccountEncryptionTitle",
+      "Encrypt synced data with your own passphrase");
+  html_source->AddString(
+      "cloudAccountEncryptionDescription",
+      "Passwords are always encrypted. With your own passphrase the server "
+      "cannot read anything, and history does not sync.");
+  html_source->AddString(
+      "cloudAccountPassphraseNeeded",
+      "Enter your passphrase to read your synced data.");
 
   static constexpr struct {
     const char* id;

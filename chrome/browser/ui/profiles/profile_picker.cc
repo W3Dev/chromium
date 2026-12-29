@@ -12,6 +12,7 @@
 #include "base/feature_list.h"
 #include "base/logging.h"
 #include "chrome/browser/browser_process.h"
+#include "chrome/browser/cloud_chrome/first_run_landing.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/profiles/profile_manager.h"
 #include "chrome/browser/profiles/profiles_state.h"
@@ -210,6 +211,11 @@ StartupProfileMode ProfilePicker::GetStartupMode() {
         return StartupProfileMode::kProfilePicker;
       }
     }
+  }
+
+  // An unfinished onboarding comes back first, not the picker.
+  if (cloud_chrome::ShouldShowFirstRunWindow(/*is_first_run=*/false)) {
+    return StartupProfileMode::kBrowserWindow;
   }
 
   size_t number_of_profiles = profile_manager->GetNumberOfProfiles();

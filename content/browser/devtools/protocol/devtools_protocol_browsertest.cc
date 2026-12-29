@@ -35,12 +35,14 @@
 #include "base/synchronization/lock.h"
 #include "base/system/sys_info.h"
 #include "base/task/sequenced_task_runner.h"
+#include "base/test/run_until.h"
 #include "base/test/bind.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
 #include "base/test/values_test_util.h"
 #include "base/thread_annotations.h"
+#include "base/time/time.h"
 #include "base/values.h"
 #include "build/build_config.h"
 #include "components/download/public/common/download_file_factory.h"
@@ -61,6 +63,8 @@
 #include "content/browser/preloading/prerender/prerender_final_status.h"
 #include "content/browser/renderer_host/navigation_controller_impl.h"
 #include "content/browser/renderer_host/navigator.h"
+#include "content/browser/renderer_host/frame_tree_node.h"
+#include "content/browser/renderer_host/render_frame_host_impl.h"
 #include "content/browser/renderer_host/render_process_host_impl.h"
 #include "content/browser/renderer_host/render_widget_host_view_base.h"
 #include "content/browser/screen_orientation/screen_orientation_provider.h"
@@ -1777,6 +1781,25 @@ IN_PROC_BROWSER_TEST_F(CaptureScreenshotTest, TransparentScreenshotsFull) {
 #endif  // !BUILDFLAG(IS_ANDROID)
 
 #if !BUILDFLAG(IS_ANDROID)
+IN_PROC_BROWSER_TEST_F(CaptureScreenshotTest,
+                       ConcurrentResizeSurvivesViewportScreenshot) {
+  ASSERT_TRUE(NavigateToURL(shell(), GURL("data:text/html,<title>viewport</title>")));
+  Attach();
+  SetDeviceMetricsOverride(484, 303, 1, false, std::nullopt);
+  ASSERT_EQ(484, EvalJs(shell(), "innerWidth"));
+
+  const int responses = received_responses_count();
+  base::DictValue capture;
+  capture.Set("fromSurface", true);
+  capture.Set("captureBeyondViewport", false);
+  SendCommandAsync("Page.captureScreenshot", std::move(capture));
+  SetDeviceMetricsOverride(590, 369, 1, false, std::nullopt);
+  ASSERT_TRUE(base::test::RunUntil(
+      [&] { return received_responses_count() == responses + 2; }));
+  EXPECT_EQ(590, EvalJs(shell(), "innerWidth"));
+  EXPECT_EQ(369, EvalJs(shell(), "innerHeight"));
+}
+
 // Verifies that CaptureScreenshotsBeyondViewport supports emulation with the
 // use of setDeviceMetricsOverride and setDefaultBackgroundColorOverride
 IN_PROC_BROWSER_TEST_F(CaptureScreenshotTest,
@@ -1903,6 +1926,114 @@ IN_PROC_BROWSER_TEST_F(CaptureScreenshotTest, ScreencastSendsLastRepaint) {
       next_bitmap.getColor(next_bitmap.width() / 2, next_bitmap.height() / 2),
       kMaxColorDiff));
 
+  SendCommandSync("Page.stopScreencast");
+}
+
+IN_PROC_BROWSER_TEST_F(CaptureScreenshotTest,
+                       ScreencastRepeatsUnchangedSurface) {
+  shell()->LoadURL(
+      GURL("data:text/html,<style>html,body{margin:0;width:100%;height:100%;"
+           "background:%23ff0000}</style>"));
+  ASSERT_TRUE(WaitForLoadStop(shell()->web_contents()));
+  Attach();
+  SendCommandSync("Page.enable");
+
+  base::DictValue params;
+  params.Set("format", "png");
+  params.Set("maxFramesInFlight", 1);
+  params.Set("frameRate", 30);
+  SendCommandSync("Page.startScreencast", std::move(params));
+  ASSERT_FALSE(error());
+
+  // Measure receipt on the browser test thread, including encoding and ACK
+  // overhead. The requested rate is best effort, not a guaranteed 30 fps.
+  constexpr int kFrameCount = 12;
+  base::TimeTicks first;
+  base::TimeTicks previous;
+  for (int i = 0; i < kFrameCount; ++i) {
+    base::DictValue frame = WaitForNotification("Page.screencastFrame", true);
+    const base::TimeTicks received = base::TimeTicks::Now();
+    std::optional<int> session_id = frame.FindInt("sessionId");
+    const std::string* data = frame.FindString("data");
+    ASSERT_TRUE(session_id && data) << "Missing frame " << i;
+    if (i == 0) {
+      first = received;
+    }
+    LOG(ERROR) << "WP07 frame=" << i
+               << " elapsed_ms=" << (received - first).InMillisecondsF()
+               << " interval_ms="
+               << (i ? (received - previous).InMillisecondsF() : 0);
+    previous = received;
+    SkBitmap bitmap = DecodePNG(*data);
+    EXPECT_TRUE(ColorsMatchWithinLimit(
+        SK_ColorRED, bitmap.getColor(bitmap.width() / 2, bitmap.height() / 2),
+        20));
+    base::DictValue ack;
+    ack.Set("sessionId", *session_id);
+    SendCommandSync("Page.screencastFrameAck", std::move(ack));
+  }
+  const base::TimeDelta elapsed = previous - first;
+  LOG(ERROR) << "WP07 observed_fps="
+             << (kFrameCount - 1) / elapsed.InSecondsF();
+  // Allow substantial scheduler/encoding jitter while detecting a stalled
+  // stream or an unpaced burst. These are not a product latency guarantee.
+  EXPECT_GT(elapsed, base::Milliseconds(200));
+  EXPECT_LT(elapsed, base::Seconds(6));
+  SendCommandSync("Page.stopScreencast");
+}
+
+IN_PROC_BROWSER_TEST_F(CaptureScreenshotTest, ScreencastPacedBackpressure) {
+  shell()->LoadURL(GURL("data:text/html,<body style='background:red'></body>"));
+  ASSERT_TRUE(WaitForLoadStop(shell()->web_contents()));
+  Attach();
+  SendCommandSync("Page.enable");
+  base::DictValue params;
+  params.Set("frameRate", 30);
+  params.Set("maxFramesInFlight", 1);
+  SendCommandSync("Page.startScreencast", std::move(params));
+  ASSERT_FALSE(error());
+  base::DictValue frame = WaitForNotification("Page.screencastFrame", true);
+  std::optional<int> session_id = frame.FindInt("sessionId");
+  ASSERT_TRUE(session_id);
+
+  // Run the message loop for many refresh periods without acknowledging.
+  base::RunLoop pause;
+  base::SequencedTaskRunner::GetCurrentDefault()->PostDelayedTask(
+      FROM_HERE, pause.QuitClosure(), base::Milliseconds(700));
+  pause.Run();
+  EXPECT_FALSE(HasExistingNotification("Page.screencastFrame"));
+  base::DictValue ack;
+  ack.Set("sessionId", *session_id);
+  SendCommandSync("Page.screencastFrameAck", std::move(ack));
+  base::DictValue resumed = WaitForNotification("Page.screencastFrame", true);
+  EXPECT_TRUE(resumed.FindInt("sessionId"));
+  SendCommandSync("Page.stopScreencast");
+}
+
+IN_PROC_BROWSER_TEST_F(CaptureScreenshotTest,
+                       ScreencastWithoutFrameRateIsIdle) {
+  shell()->LoadURL(GURL("data:text/html,<body style='background:red'></body>"));
+  ASSERT_TRUE(WaitForLoadStop(shell()->web_contents()));
+  // Settle the initial page presentation before starting the capture.
+  ForceNewCompositorFrameFromBrowser(shell()->web_contents());
+  WaitForBrowserCompositorFramePresented(shell()->web_contents());
+  Attach();
+  SendCommandSync("Page.enable");
+  base::DictValue params;
+  params.Set("maxFramesInFlight", 1);
+  SendCommandSync("Page.startScreencast", std::move(params));
+  ASSERT_FALSE(error());
+  base::DictValue frame = WaitForNotification("Page.screencastFrame", true);
+  std::optional<int> session_id = frame.FindInt("sessionId");
+  ASSERT_TRUE(session_id);
+  base::DictValue ack;
+  ack.Set("sessionId", *session_id);
+  SendCommandSync("Page.screencastFrameAck", std::move(ack));
+  base::RunLoop observation;
+  base::SequencedTaskRunner::GetCurrentDefault()->PostDelayedTask(
+      FROM_HERE, observation.QuitClosure(), base::Seconds(1));
+  observation.Run();
+  EXPECT_FALSE(HasExistingNotification("Page.screencastFrame"));
   SendCommandSync("Page.stopScreencast");
 }
 
@@ -4214,6 +4345,145 @@ IN_PROC_BROWSER_TEST_F(DevToolsProtocolTest, BrowserCreateAndCloseTarget) {
   SendCommandSync("Target.closeTarget", std::move(params));
 
   EXPECT_THAT(result()->FindBool("success"), testing::Optional(true));
+}
+
+IN_PROC_BROWSER_TEST_F(DevToolsProtocolTest,
+                       CloseTargetIfUnchangedUsesBrowserDocumentIdentity) {
+  NavigateToURLBlockUntilNavigationsComplete(shell(), GURL("about:blank"), 1);
+  Attach();
+  base::DictValue params;
+  params.Set("url", "about:blank");
+  SendCommandSync("Target.createTarget", std::move(params));
+  const std::string* target_id = result()->FindString("targetId");
+  ASSERT_TRUE(target_id);
+  const std::string target_id_copy = *target_id;
+
+  scoped_refptr<DevToolsAgentHost> target_host =
+      DevToolsAgentHost::GetForId(target_id_copy);
+  ASSERT_TRUE(target_host);
+  WebContents* target_contents = target_host->GetWebContents();
+  ASSERT_TRUE(target_contents);
+  ASSERT_TRUE(WaitForLoadStop(target_contents));
+
+  params = base::DictValue();
+  params.Set("targetId", target_id_copy);
+  SendCommandSync("Target.getDocumentIdentity", std::move(params));
+  const std::string* identity = result()->FindString("documentIdentity");
+  ASSERT_TRUE(identity);
+  const std::string identity_copy = *identity;
+
+  params = base::DictValue();
+  params.Set("targetId", target_id_copy);
+  params.Set("expectedDocumentIdentity", "deliberately-stale");
+  params.Set("expectedUrl", "about:blank");
+  SendCommandSync("Target.closeTargetIfUnchanged", std::move(params));
+  EXPECT_THAT(result()->FindBool("closed"), testing::Optional(false));
+
+  params = base::DictValue();
+  params.Set("targetId", target_id_copy);
+  params.Set("expectedDocumentIdentity", identity_copy);
+  params.Set("expectedUrl", "https://different.example/");
+  SendCommandSync("Target.closeTargetIfUnchanged", std::move(params));
+  EXPECT_THAT(result()->FindBool("closed"), testing::Optional(false));
+
+  params = base::DictValue();
+  params.Set("targetId", target_id_copy);
+  params.Set("expectedDocumentIdentity", identity_copy);
+  params.Set("expectedUrl", "about:blank");
+  SendCommandSync("Target.closeTargetIfUnchanged", std::move(params));
+  EXPECT_THAT(result()->FindBool("closed"), testing::Optional(true));
+}
+
+IN_PROC_BROWSER_TEST_F(DevToolsProtocolTest,
+                       CloseTargetIfUnchangedRetainsBeforeUnloadPages) {
+  NavigateToURLBlockUntilNavigationsComplete(shell(), GURL("about:blank"), 1);
+  Attach();
+  base::DictValue params;
+  params.Set("url", "about:blank");
+  SendCommandSync("Target.createTarget", std::move(params));
+  const std::string* target_id = result()->FindString("targetId");
+  ASSERT_TRUE(target_id);
+  const std::string target_id_copy = *target_id;
+
+  scoped_refptr<DevToolsAgentHost> target_host =
+      DevToolsAgentHost::GetForId(target_id_copy);
+  ASSERT_TRUE(target_host);
+  WebContents* target_contents = target_host->GetWebContents();
+  ASSERT_TRUE(target_contents);
+  ASSERT_TRUE(WaitForLoadStop(target_contents));
+  auto* contents_impl = static_cast<WebContentsImpl*>(target_contents);
+  FrameTreeNode* root_node = contents_impl->GetPrimaryFrameTree().root();
+  auto* main_frame = static_cast<RenderFrameHostImpl*>(
+      target_contents->GetPrimaryMainFrame());
+
+  params = base::DictValue();
+  params.Set("targetId", target_id_copy);
+  SendCommandSync("Target.getDocumentIdentity", std::move(params));
+  const std::string* identity = result()->FindString("documentIdentity");
+  ASSERT_TRUE(identity);
+  const std::string identity_copy = *identity;
+
+  ASSERT_TRUE(content::ExecJs(target_contents, R"(
+    window.onbeforeunload = event => {
+      event.preventDefault();
+      event.returnValue = 'unsaved main-frame state';
+      return event.returnValue;
+    };
+  )"));
+  ASSERT_TRUE(base::test::RunUntil([&] {
+    return main_frame->GetSuddenTerminationDisablerState(
+        blink::mojom::SuddenTerminationDisablerType::kBeforeUnloadHandler);
+  }));
+  params = base::DictValue();
+  params.Set("targetId", target_id_copy);
+  params.Set("expectedDocumentIdentity", identity_copy);
+  params.Set("expectedUrl", "about:blank");
+  SendCommandSync("Target.closeTargetIfUnchanged", std::move(params));
+  EXPECT_THAT(result()->FindBool("closed"), testing::Optional(false));
+  EXPECT_EQ(target_host->GetWebContents(), target_contents);
+
+  ASSERT_TRUE(content::ExecJs(target_contents, "window.onbeforeunload = null;"));
+  ASSERT_TRUE(base::test::RunUntil([&] {
+    return !main_frame->GetSuddenTerminationDisablerState(
+        blink::mojom::SuddenTerminationDisablerType::kBeforeUnloadHandler);
+  }));
+  ASSERT_TRUE(content::ExecJs(target_contents, R"(
+    const frame = document.createElement('iframe');
+    frame.id = 'close-guard-child';
+    document.body.appendChild(frame);
+    frame.contentWindow.onbeforeunload = event => {
+      event.preventDefault();
+      event.returnValue = 'unsaved child-frame state';
+      return event.returnValue;
+    };
+  )"));
+  ASSERT_TRUE(base::test::RunUntil([&] {
+    return root_node->child_count() == 1 &&
+           root_node->child_at(0)->current_frame_host()->
+               GetSuddenTerminationDisablerState(
+                   blink::mojom::SuddenTerminationDisablerType::
+                       kBeforeUnloadHandler);
+  }));
+  params = base::DictValue();
+  params.Set("targetId", target_id_copy);
+  params.Set("expectedDocumentIdentity", identity_copy);
+  params.Set("expectedUrl", "about:blank");
+  SendCommandSync("Target.closeTargetIfUnchanged", std::move(params));
+  EXPECT_THAT(result()->FindBool("closed"), testing::Optional(false));
+  EXPECT_EQ(target_host->GetWebContents(), target_contents);
+
+  ASSERT_TRUE(content::ExecJs(target_contents, R"(
+    document.getElementById('close-guard-child').remove();
+  )"));
+  ASSERT_TRUE(base::test::RunUntil([&] {
+    return root_node->child_count() == 0;
+  }));
+  params = base::DictValue();
+  params.Set("targetId", target_id_copy);
+  params.Set("expectedDocumentIdentity", identity_copy);
+  params.Set("expectedUrl", "about:blank");
+  SendCommandSync("Target.closeTargetIfUnchanged", std::move(params));
+  EXPECT_THAT(result()->FindBool("closed"), testing::Optional(true));
 }
 
 IN_PROC_BROWSER_TEST_F(DevToolsProtocolTest, BrowserGetTargets) {

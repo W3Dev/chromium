@@ -26,6 +26,8 @@
 #include "chrome/app/chrome_command_ids.h"
 #include "chrome/app/vector_icons/vector_icons.h"
 #include "chrome/browser/browsing_data/browsing_data_important_sites_util.h"
+#include "chrome/browser/cloud_chrome/command_bar/command_bar_entry.h"
+#include "chrome/browser/cloud_chrome/update/cloud_update_service.h"
 #include "chrome/browser/contextual_cueing/contextual_cueing_controller.h"
 #include "chrome/browser/contextual_cueing/features.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_side_panel_coordinator.h"
@@ -118,7 +120,9 @@
 #include "chrome/browser/ui/autofill/payments/wallet_reminder_notice_bubble_controller.h"
 #include "chrome/browser/ui/bookmarks/bookmark_utils.h"
 #include "chrome/browser/ui/browser_command_controller.h"
+#include "chrome/browser/cloud_chrome/vector_icons/vector_icons.h"
 #include "chrome/browser/ui/browser_commands.h"
+#include "chrome/browser/ui/views/cloud_chrome/cloud_tab_chip.h"
 #include "chrome/browser/ui/browser_element_identifiers.h"
 #include "chrome/browser/ui/browser_select_file_dialog_controller.h"
 #include "chrome/browser/ui/browser_window.h"
@@ -1405,6 +1409,11 @@ void BrowserActions::InitializeChromeMenuActions() {
           base::BindRepeating(
               [](BrowserWindowInterface* bwi, actions::ActionItem* item,
                  actions::ActionInvocationContext context) {
+                // Cloud Chromium: open the Space command bar instead of a
+                // blank tab when it is available.
+                if (cloud_chrome::command_bar::MaybeShowCommandBar(bwi)) {
+                  return;
+                }
                 const NewTabTypes new_tab_type =
                     context.GetProperty(chrome::kActionInvocationSourceKey) ==
                             chrome::ActionInvocationSource::kViewButton
@@ -3060,6 +3069,12 @@ void BrowserActions::InitializeToolbarAndMiscActions() {
               [](BrowserWindowInterface* bwi, actions::ActionItem* item,
                  actions::ActionInvocationContext context) {
                 base::RecordAction(base::UserMetricsAction("CloseWindowByKey"));
+                // Space layout (Labs -> Cloud browsing): a Space window with
+                // more than one tab asks before it is closed (spaces layout
+                // spec §5).
+                if (chrome::MaybeRequestCloseSpaceWindow(bwi)) {
+                  return;
+                }
                 chrome::CloseWindow(bwi);
               },
               bwi))
@@ -5186,6 +5201,22 @@ void BrowserActions::InitializeToolbarAndMiscActions() {
           .SetVisible(false)
           .Build());
 
+  // CloudChromium: open the release page of an available update.
+  root_action_item_->AddChild(
+      actions::ActionItem::Builder(
+          base::BindRepeating(
+              [](BrowserWindowInterface* bwi, actions::ActionItem* item,
+                 actions::ActionInvocationContext context) {
+                if (auto* cloud_update =
+                        cloud_chrome::update::CloudUpdateService::Get();
+                    cloud_update && cloud_update->IsUpdateAvailable()) {
+                  ::ShowSingletonTab(bwi, cloud_update->status().notes_url);
+                }
+              },
+              bwi))
+          .SetActionId(kActionCloudChromiumUpdate)
+          .Build());
+
   root_action_item_->AddChild(
       actions::ActionItem::Builder(
           base::BindRepeating(
@@ -5491,6 +5522,21 @@ void BrowserActions::InitializeToolbarAndMiscActions() {
   }
 #endif
 #endif  // !BUILDFLAG(IS_ANDROID)
+
+  root_action_item_->AddChild(
+      actions::ActionItem::Builder(
+          base::BindRepeating(
+              [](BrowserWindowInterface* bwi, actions::ActionItem* item,
+                 actions::ActionInvocationContext) {
+                cloud_chrome::CloudTabChip::Activate(bwi);
+              },
+              bwi))
+          .SetActionId(kActionCloudTab)
+          .SetText(u"Cloud")
+          .SetTooltipText(u"Cloud")
+          .SetImage(ui::ImageModel::FromVectorIcon(kCloudTabIcon,
+                                                   ui::kColorIcon))
+          .Build());
 }
 
 void BrowserActions::InitializeNavigationActions() {

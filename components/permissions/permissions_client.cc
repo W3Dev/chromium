@@ -288,6 +288,9 @@ bool PermissionsClient::IsActorOperatingOnWebContents(
   return false;
 }
 
+void PermissionsClient::OnRefusedForActor(content::WebContents* web_contents,
+                                          ContentSettingsType type) {}
+
 favicon::FaviconService* PermissionsClient::GetFaviconService(
     content::BrowserContext* browser_context) {
   return nullptr;

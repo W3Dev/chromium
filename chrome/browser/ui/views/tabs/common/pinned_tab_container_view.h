@@ -10,10 +10,24 @@
 #include "chrome/browser/ui/views/tabs/common/dragged_tabs_container.h"
 #include "chrome/browser/ui/views/tabs/common/tab_collection_animating_layout_manager.h"
 #include "chrome/browser/ui/views/tabs/common/tab_collection_z_order_manager.h"
+#include "ui/base/class_property.h"
 #include "chrome/browser/ui/views/tabs/shared/tab_strip_types.h"
 #include "ui/base/metadata/metadata_header_macros.h"
 #include "ui/views/layout/layout_manager_base.h"
 #include "ui/views/view.h"
+
+// Cloud Chromium Space layout: set on an ancestor (the vertical tab strip
+// region) to lay vertical pinned tabs out as a fixed four-column grid of
+// favicon tiles instead of the stock width-fitted rows.
+extern const ui::ClassProperty<bool>* const kPinnedTabsFourColumnGridKey;
+
+// Whether `view` is inside a sidebar with the property above set, i.e. the
+// Cloud Chromium Space sidebar. Gates the Space-only look so that the stock
+// vertical and horizontal tab strips keep the shared layout constants.
+bool IsInSpaceSidebar(const views::View* view);
+
+// Height of an unpinned tab row and of the "New tab" button in that sidebar.
+inline constexpr int kSpaceTabHeight = 34;
 
 class TabCollectionNode;
 
@@ -64,6 +78,9 @@ class PinnedTabContainerView
   const views::ProposedLayout& GetLayoutForDrag() const override;
   const TabCollectionNode* GetCollectionNodeFromView(
       const views::View& view) const override;
+
+  // Whether an ancestor requested the Cloud Chromium four-column tile grid.
+  bool UsesFourColumnGrid() const;
 
   // While in horizontal orientation, the x-coordinate of the single row is
   // used to determine the drop index.

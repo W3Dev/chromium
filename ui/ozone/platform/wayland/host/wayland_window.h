@@ -223,6 +223,8 @@ class WaylandWindow : public PlatformWindow,
   PlatformWindowType type() const { return type_; }
 
   bool received_configure_event() const { return received_configure_event_; }
+  // Also after it was hidden again.
+  bool was_ever_configured() const { return was_ever_configured_; }
 
   // Remove WaylandOutput associated with WaylandSurface of this window.
   void RemoveEnteredOutput(uint32_t output_id);
@@ -242,6 +244,10 @@ class WaylandWindow : public PlatformWindow,
 
   // PlatformWindow
   void Show(bool inactive) override;
+  void SetAnswersFramesWhileHidden(bool answers) override;
+  bool answers_frames_while_hidden() const {
+    return answers_frames_while_hidden_;
+  }
   void Hide() override;
   void Close() override;
   bool IsVisible() const override;
@@ -707,6 +713,8 @@ class WaylandWindow : public PlatformWindow,
 
   std::unique_ptr<WaylandFrameManager> frame_manager_;
   bool received_configure_event_ = false;
+  bool was_ever_configured_ = false;
+  bool answers_frames_while_hidden_ = false;
   // |primary_subsurface| is the primary that shows the widget content.
   std::unique_ptr<WaylandSubsurface> primary_subsurface_;
   // Subsurfaces excluding the primary_subsurface

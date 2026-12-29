@@ -12,12 +12,19 @@
 #include "base/functional/bind.h"
 #include "base/i18n/number_formatting.h"
 #include "base/i18n/rtl.h"
+#include "base/memory/raw_ptr.h"
 #include "base/memory/raw_ref.h"
+#include "chrome/browser/ui/views/tabs/common/pinned_tab_container_view.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/metrics/user_metrics.h"
 #include "base/metrics/user_metrics_action.h"
 #include "base/numerics/safe_conversions.h"
 #include "base/time/time.h"
+#include "chrome/browser/browser_process.h"
+#include "chrome/browser/cloud_chrome/cloud_tabs/cloud_tab_targets.h"
+#include "chrome/browser/cloud_chrome/machines/machine_registry.h"
+#include "chrome/browser/cloud_chrome/vector_icons/vector_icons.h"
+#include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/actions/chrome_action_id.h"
 #include "chrome/browser/ui/animation/browser_animation_controller.h"
 #include "chrome/browser/ui/animation/browser_animation_types.h"
@@ -60,23 +67,32 @@
 #include "chrome/browser/ui/views/tabs/vertical/vertical_tab_strip_focus_swipe_controller.h"
 #include "chrome/browser/ui/views/tabs/vertical/vertical_tab_strip_top_container.h"
 #include "chrome/browser/ui/web_applications/app_browser_controller.h"
+#include "chrome/common/pref_names.h"
 #include "chrome/grit/generated_resources.h"
+#include "components/prefs/pref_service.h"
 #include "components/tabs/public/tab_group.h"
 #include "components/tabs/public/tab_interface.h"
 #include "ui/base/dragdrop/os_exchange_data.h"
 #include "ui/base/interaction/element_tracker.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/metadata/metadata_impl_macros.h"
+#include "ui/base/window_open_disposition.h"
 #include "ui/compositor/layer.h"
 #include "ui/display/screen.h"
 #include "ui/events/event.h"
 #include "ui/gfx/geometry/point.h"
+#include "ui/views/background.h"
+#include "ui/views/border.h"
 #include "ui/views/controls/button/label_button.h"
+#include "ui/views/controls/button/md_text_button.h"
+#include "ui/views/style/typography.h"
 #include "ui/views/controls/focus_ring.h"
+#include "ui/views/controls/label.h"
 #include "ui/views/controls/resize_area.h"
 #include "ui/views/focus/focus_manager.h"
 #include "ui/views/focus/focus_search.h"
 #include "ui/views/interaction/element_tracker_views.h"
+#include "ui/views/layout/box_layout_view.h"
 #include "ui/views/layout/delegating_layout_manager.h"
 #include "ui/views/layout/flex_layout.h"
 #include "ui/views/layout/flex_layout_types.h"
@@ -86,12 +102,17 @@
 #include "ui/views/view.h"
 #include "ui/views/view_class_properties.h"
 #include "ui/views/view_utils.h"
+#include "url/gurl.h"
 
 namespace {
 constexpr int kResizeAreaWidth = 5;
 constexpr int kCollapsedResizeAreaWidth = 2;
 constexpr int kKeyboardResizeWidth = 50;
 constexpr int kSnapDistance = 15;
+
+// Space layout collapse snap: half of the Space sidebar minimum, because the
+// collapsed Space sidebar has no width at all (GetCollapsedWidth() == 0).
+constexpr int kSpaceCollapseSnapWidth = tabs::kSpaceSidebarMinWidth / 2;
 
 // Shadow is used in expand-on-hover mode. Shadow radius and opacity are dynamic
 // and set by the layout.
@@ -119,6 +140,31 @@ constexpr double kVerticalTabsExpandOnHoverVelocityHeuristicThreshold = 0.25;
 constexpr base::TimeDelta kVerticalTabsExpandOnHoverVelocityHeuristicEdgeDelay =
     base::Milliseconds(200);
 
+// The resize area is the focused accessibility slider, so keyboard events are
+// dispatched to it rather than to its parent region. Forward only its resize
+// keys to the region; other keys keep the normal Views focus/event behavior.
+class KeyboardAccessibleResizeArea : public views::ResizeArea {
+  METADATA_HEADER(KeyboardAccessibleResizeArea, views::ResizeArea)
+
+ public:
+  KeyboardAccessibleResizeArea(VerticalTabStripRegionView* region_view,
+                               views::ResizeAreaDelegate* delegate)
+      : views::ResizeArea(delegate), region_view_(region_view) {}
+
+  bool OnKeyPressed(const ui::KeyEvent& event) override {
+    if (event.key_code() == ui::VKEY_LEFT ||
+        event.key_code() == ui::VKEY_RIGHT) {
+      return region_view_->OnKeyPressed(event);
+    }
+    return views::ResizeArea::OnKeyPressed(event);
+  }
+
+ private:
+  raw_ptr<VerticalTabStripRegionView> region_view_;
+};
+
+BEGIN_METADATA(KeyboardAccessibleResizeArea)
+END_METADATA
 }  // namespace
 
 // Focus traversable used while the organizer panel is embedded so Tab /
@@ -273,7 +319,8 @@ VerticalTabStripRegionView::VerticalTabStripRegionView(
   // Views that go into the content area above
   // --------------
 
-  resize_area_ = AddChildView(std::make_unique<views::ResizeArea>(this));
+  resize_area_ = AddChildView(
+      std::make_unique<KeyboardAccessibleResizeArea>(this, this));
   resize_area_->SetProperty(views::kViewIgnoredByLayoutKey, true);
   resize_area_->SetFocusBehavior(views::View::FocusBehavior::ACCESSIBLE_ONLY);
   views::FocusRing::Install(resize_area_);
@@ -398,7 +445,18 @@ bool VerticalTabStripRegionView::IsPositionInWindowCaption(
     return top_button_container_->IsPositionInWindowCaption(point_in_child);
   }
 
+  // The Space sidebar's tab strip fills the sidebar; its empty area stays
+  // window caption.
+  if (space_layout_ && content_area_view_->GetVisible() && tab_strip_view() &&
+      IsHitInView(tab_strip_view(), point)) {
+    const gfx::Point point_in_child =
+        views::View::ConvertPointToTarget(this, tab_strip_view(), point);
+    return views::AsViewClass<TabStripView>(tab_strip_view())
+        ->IsPositionInWindowCaption(point_in_child);
+  }
+
   if (content_area_view_->GetVisible() &&
+      bottom_button_container_->GetVisible() &&
       IsHitInView(bottom_button_container_, point)) {
     gfx::Point point_in_child = point;
     views::View::ConvertPointToTarget(this, bottom_button_container_,
@@ -473,6 +531,273 @@ void VerticalTabStripRegionView::SetTransitionButtonOpacity(float opacity) {
 bool VerticalTabStripRegionView::WillWrapDueToOverflow(
     int available_width) const {
   return top_button_container_->WillWrapDueToOverflow(available_width);
+}
+
+void VerticalTabStripRegionView::SetSpaceLayout(bool space_layout) {
+  if (space_layout_ == space_layout) {
+    return;
+  }
+  space_layout_ = space_layout;
+  SetProperty(kPinnedTabsFourColumnGridKey, space_layout);
+  // The stock divider under the top row is replaced by the pinned tile grid.
+  top_button_separator_->SetVisible(!space_layout);
+  // Collapsed, the Space sidebar is hidden entirely (no icon rail): clip the
+  // children to the region's animating width so nothing paints past it.
+  layer()->SetMasksToBounds(space_layout);
+  // The stock new tab button lives at the bottom of the vertical tab strip. In
+  // the Space layout the tab strip view fills the sidebar and pins its own
+  // button to the bottom.
+  if (bottom_button_container_) {
+    bottom_button_container_->SetVisible(!space_layout);
+  }
+  if (tab_strip_view()) {
+    tab_strip_view()->SetSpaceLayout(space_layout);
+    UpdateSpaceTabStripFlex();
+    // Existing tabs change height and shape with the layout.
+    std::vector<views::View*> pending = {tab_strip_view()};
+    while (!pending.empty()) {
+      views::View* view = pending.back();
+      pending.pop_back();
+      view->InvalidateLayout();
+      pending.insert(pending.end(), view->children().begin(),
+                     view->children().end());
+    }
+  }
+  if (space_layout) {
+    EnsureCloudStatusViews();
+  } else if (space_peek_active_) {
+    HideSpacePeek();
+  }
+  UpdateCloudStatusButton();
+  InvalidateLayout();
+}
+
+void VerticalTabStripRegionView::UpdateSpaceTabStripFlex() {
+  tab_strip_view()->SetProperty(
+      views::kFlexBehaviorKey,
+      views::FlexSpecification(views::MinimumFlexSizeRule::kScaleToMinimum,
+                               space_layout_
+                                   ? views::MaximumFlexSizeRule::kUnbounded
+                                   : views::MaximumFlexSizeRule::kPreferred));
+}
+
+void VerticalTabStripRegionView::UpdateCloudStatusButton() {
+  BrowserWindowInterface* browser =
+      browser_view() ? browser_view()->browser() : nullptr;
+  if (!browser) {
+    return;
+  }
+  // The status page belongs to the experimental cloud browsing features, so
+  // the button shows only with them on in Labs, following the setting live.
+  if (space_layout_ && !cloud_status_button_) {
+    // Also when a computer is paired or the last one removed.
+    if (PrefService* local_state = g_browser_process->local_state()) {
+      cloud_machines_registrar_.Init(local_state);
+      cloud_machines_registrar_.Add(
+          cloud_chrome::machines::kMachinesPref,
+          base::BindRepeating(
+              &VerticalTabStripRegionView::UpdateCloudStatusButton,
+              base::Unretained(this)));
+    }
+    TopContainerButton* button =
+        top_button_container_->AddProductButton(kCloudBrowsingIcon);
+    button->SetCallback(
+        base::BindRepeating(&VerticalTabStripRegionView::OpenCloudStatusPage,
+                            base::Unretained(this)));
+    button->SetTooltipText(u"Open Cloud browsing status");
+    button->GetViewAccessibility().SetName(u"Cloud browsing status");
+    cloud_status_button_ = button;
+    cloud_pref_registrar_.Init(browser->GetProfile()->GetPrefs());
+    cloud_pref_registrar_.Add(
+        prefs::kCloudChromeStatusHintDismissed,
+        base::BindRepeating(
+            &VerticalTabStripRegionView::UpdateCloudStatusButton,
+            base::Unretained(this)));
+    cloud_pref_registrar_.Add(
+        prefs::kCloudChromeBrowsingEnabled,
+        base::BindRepeating(
+            &VerticalTabStripRegionView::UpdateCloudStatusButton,
+            base::Unretained(this)));
+  }
+  if (cloud_status_hint_) {
+    cloud_status_hint_->SetVisible(
+        space_layout_ && !browser->GetProfile()->GetPrefs()->GetBoolean(
+                             prefs::kCloudChromeStatusHintDismissed));
+  }
+  top_button_container_->SetProductButtonVisible(
+      space_layout_ &&
+      cloud_chrome::cloud_tabs::AreCloudTabsAvailable(browser->GetProfile()));
+}
+
+void VerticalTabStripRegionView::ShowSpacePeek() {
+  if (!space_layout_ || space_peek_active_ ||
+      !state_controller_->IsCollapsed()) {
+    return;
+  }
+  space_peek_active_ = true;
+  // The peek overlays the contents without changing the window layout: the
+  // region is widened over the content by BrowserView::Layout. Make the peek
+  // interactive and show the expanded presentation (tab titles and controls)
+  // while the controller still reports the collapsed state.
+  SetCanProcessEventsWithinSubtree(true);
+  if (tab_strip_view()) {
+    tab_strip_view()->SetCollapsedState(false);
+  }
+  InvalidateLayout();
+  if (browser_view()) {
+    browser_view()->InvalidateLayout();
+  }
+}
+
+void VerticalTabStripRegionView::HideSpacePeek() {
+  if (!space_peek_active_) {
+    return;
+  }
+  space_peek_active_ = false;
+  const bool collapsed = state_controller_->IsCollapsed();
+  // A collapsed Space sidebar may not be clicked outside the peek.
+  SetCanProcessEventsWithinSubtree(!collapsed);
+  if (tab_strip_view()) {
+    tab_strip_view()->SetCollapsedState(collapsed);
+  }
+  InvalidateLayout();
+  if (browser_view()) {
+    browser_view()->InvalidateLayout();
+  }
+}
+
+void VerticalTabStripRegionView::EnsureCloudStatusViews() {
+  if (cloud_status_hint_) {
+    return;
+  }
+
+  // Import the old browser-wide choice once for existing profiles.
+  Profile* profile = browser_view()->browser()->GetProfile();
+  PrefService* settings = profile->GetPrefs();
+  if (!settings->HasPrefPath(prefs::kCloudChromeStatusHintDismissed)) {
+    settings->SetBoolean(prefs::kCloudChromeStatusHintDismissed,
+                         !profile->IsNewProfile() &&
+                             g_browser_process->local_state()->GetBoolean(
+                                 prefs::kCloudChromeStatusHintDismissed));
+  }
+
+  auto hint = std::make_unique<views::BoxLayoutView>();
+  hint->SetOrientation(views::BoxLayout::Orientation::kVertical);
+  hint->SetBetweenChildSpacing(7);
+  hint->SetInsideBorderInsets(gfx::Insets(11));
+  hint->SetBackground(views::CreateRoundedRectBackground(
+      ui::kColorSysSurfaceContainerLow, 13));
+  hint->SetBorder(views::CreateRoundedRectBorder(
+      1, 13, ui::kColorSysOutline));
+  hint->SetProperty(
+      views::kMarginsKey,
+      gfx::Insets::VH(0,
+                      GetLayoutConstant(
+                          LayoutConstant::kVerticalTabStripHorizontalPadding)));
+  auto* title = hint->AddChildView(
+      std::make_unique<views::Label>(u"Welcome to Spaces"));
+  title->SetTextStyle(views::style::STYLE_HEADLINE_5);
+  title->SetHorizontalAlignment(gfx::ALIGN_LEFT);
+  title->SetMultiLine(true);
+  auto* summary = hint->AddChildView(std::make_unique<views::Label>(
+      u"Each Space keeps its own tabs and pinned sites together."));
+  summary->SetHorizontalAlignment(gfx::ALIGN_LEFT);
+  summary->SetMultiLine(true);
+  summary->SetEnabledColor(ui::kColorSysOnSurfaceSubtle);
+
+  auto add_shortcut = [&](const char16_t* action, const char16_t* keys) {
+    auto* row = hint->AddChildView(std::make_unique<views::BoxLayoutView>());
+    row->SetOrientation(views::BoxLayout::Orientation::kHorizontal);
+    row->SetCrossAxisAlignment(views::BoxLayout::CrossAxisAlignment::kCenter);
+    row->SetBetweenChildSpacing(4);
+    auto* label = row->AddChildView(std::make_unique<views::Label>(action));
+    label->SetTextStyle(views::style::STYLE_BODY_5);
+    label->SetHorizontalAlignment(gfx::ALIGN_LEFT);
+    label->SetMultiLine(true);
+    row->SetFlexForView(label, 1);
+    auto* key = row->AddChildView(std::make_unique<views::Label>(keys));
+    key->SetTextStyle(views::style::STYLE_BODY_5_MEDIUM);
+    key->SetBackground(views::CreateRoundedRectBackground(
+        ui::kColorSysSurfaceContainerLowest, 5));
+    key->SetBorder(views::CreatePaddedBorder(
+        views::CreateRoundedRectBorder(1, 5, ui::kColorSysOutline),
+        gfx::Insets::VH(2, 5)));
+  };
+#if BUILDFLAG(IS_MAC)
+  add_shortcut(u"Switch Spaces", u"⌥ S");
+  add_shortcut(u"Open command bar", u"⌘ T");
+#else
+  add_shortcut(u"Switch Spaces", u"Alt + S");
+  add_shortcut(u"Open command bar", u"Ctrl + T");
+#endif
+  auto dismiss = std::make_unique<views::MdTextButton>(
+      base::BindRepeating(&VerticalTabStripRegionView::DismissCloudStatusHint,
+                          base::Unretained(this)),
+      u"Got it");
+  dismiss->SetStyle(ui::ButtonStyle::kProminent);
+  dismiss->SetCornerRadius(8);
+  cloud_status_hint_dismiss_ = hint->AddChildView(std::move(dismiss));
+
+  // At the top: the tab strip ends the Space sidebar, so that its "New tab"
+  // button is at the bottom even while the card is showing.
+  cloud_status_hint_ =
+      content_area_view_->AddChildViewAt(std::move(hint), 0);
+}
+
+void VerticalTabStripRegionView::OpenCloudStatusPage() {
+  BrowserWindowInterface* browser = browser_view()->browser();
+  if (!browser) {
+    return;
+  }
+  // Keep the URL in one place with the WebUI config string. This frame view
+  // cannot depend on the WebUI target, so the literal is duplicated here.
+  browser->OpenGURL(GURL("chrome://cloud-chrome-status/"),
+                    WindowOpenDisposition::kNewForegroundTab);
+}
+
+void VerticalTabStripRegionView::DismissCloudStatusHint() {
+  browser_view()->browser()->GetProfile()->GetPrefs()->SetBoolean(
+      prefs::kCloudChromeStatusHintDismissed, true);
+}
+
+void VerticalTabStripRegionView::SetProductSidebarView(
+    std::unique_ptr<views::View> view) {
+  // Product Space windows expose the resize handle as part of their keyboard
+  // navigation. Keep ordinary Chrome's accessibility-only behavior when no
+  // product sidebar is installed.
+  resize_area_->SetFocusBehavior(
+      view ? views::View::FocusBehavior::ALWAYS
+           : views::View::FocusBehavior::ACCESSIBLE_ONLY);
+  if (product_sidebar_view_) {
+    views::View* old_product_sidebar_view = product_sidebar_view_;
+    product_sidebar_view_ = nullptr;
+    old_product_sidebar_view->parent()->RemoveChildViewT(
+        old_product_sidebar_view);
+  }
+  if (!view) {
+    InvalidateLayout();
+    return;
+  }
+
+  // The sidebar lives with the tab strip in the content area.
+  product_sidebar_view_ = content_area_view_->AddChildView(std::move(view));
+  product_sidebar_view_->SetProperty(
+      views::kMarginsKey,
+      gfx::Insets::VH(
+          GetLayoutConstant(
+              LayoutConstant::kVerticalTabStripCollapsedVerticalPadding),
+          0));
+
+  std::optional<size_t> separator_index =
+      content_area_view_->GetIndexOf(top_button_separator_);
+  CHECK(separator_index.has_value());
+  content_area_view_->ReorderChildView(product_sidebar_view_,
+                                       separator_index.value() + 1);
+  if (tab_strip_view()) {
+    content_area_view_->ReorderChildView(tab_strip_view(),
+                                         separator_index.value() + 2);
+  }
+  InvalidateLayout();
 }
 
 void VerticalTabStripRegionView::AddedToWidget() {
@@ -602,8 +927,10 @@ void VerticalTabStripRegionView::Layout(PassKey) {
 gfx::Size VerticalTabStripRegionView::GetMinimumSize() const {
   auto min_size = BaseTabStripRegionView::GetMinimumSize();
   min_size.set_width((state_controller_->IsCollapsed() || IsAnimatingSize())
-                         ? tabs::kVerticalTabStripCollapsedWidth
-                         : tabs::kVerticalTabStripUncollapsedMinWidth);
+                         ? GetCollapsedWidth()
+                         : (space_layout_
+                                ? tabs::kSpaceSidebarMinWidth
+                                : tabs::kVerticalTabStripUncollapsedMinWidth));
   return min_size;
 }
 
@@ -616,11 +943,11 @@ gfx::Size VerticalTabStripRegionView::CalculatePreferredSize(
       controller->GetCurrentMotion(TabStripAnimations::kVerticalTabStrip);
   const int expand_amount =
       std::max(0, target_collapse_state_.uncollapsed_width -
-                      tabs::kVerticalTabStripCollapsedWidth);
+                      GetCollapsedWidth());
   const double expand_percent =
       *controller->GetCurrentValue(TabStripAnimations::kVerticalTabStrip,
                                    TabStripAnimations::kTabStripWidth);
-  size.set_width(tabs::kVerticalTabStripCollapsedWidth +
+  size.set_width(GetCollapsedWidth() +
                  (motion == TabStripAnimations::kExpand
                       ? std::floor<double>
                       : std::ceil<double>)(expand_amount * expand_percent));
@@ -640,10 +967,19 @@ bool VerticalTabStripRegionView::OnKeyPressed(const ui::KeyEvent& event) {
     }
 
     if (resize_amount != 0) {
-      OnResize(resize_amount, /*done_resizing=*/true);
+      // Arrow keys change the last requested width even if layout hasn't
+      // caught up. OnResize takes an offset from the start of a pointer drag.
+      const int current_width = target_collapse_state_.collapsed
+                                    ? width()
+                                    : state_controller_->GetUncollapsedWidth();
+      const int requested_width = current_width + resize_amount;
+      const int drag_origin = starting_width_on_resize_.value_or(width());
+      OnResize(requested_width - drag_origin, /*done_resizing=*/true);
 
-      float tab_strip_width = width();
-      float total_width = GetWidget()->GetRootView()->width();
+      const float tab_strip_width =
+          target_collapse_state_.collapsed ? GetCollapsedWidth()
+                                           : state_controller_->GetUncollapsedWidth();
+      const float total_width = GetWidget()->GetRootView()->width();
 
       int tab_strip_percentage = (tab_strip_width / total_width) * 100;
       int content_percentage = 100 - tab_strip_percentage;
@@ -676,6 +1012,11 @@ void VerticalTabStripRegionView::OnMouseMoved(const ui::MouseEvent& event) {
 }
 
 void VerticalTabStripRegionView::OnMouseExited(const ui::MouseEvent& event) {
+  // Leaving the peeking overlay hides it again (the peek stays while the
+  // cursor is over the sidebar, which is where mouse events keep arriving).
+  if (space_peek_active_) {
+    HideSpacePeek();
+  }
   HandleMouseExited();
 }
 
@@ -862,14 +1203,25 @@ void VerticalTabStripRegionView::OnResize(int resize_amount,
     state_controller_->SetIsResizing(false);
   }
 
+  // The Space layout sidebar drags only within 200-360 px (spaces layout spec
+  // §1); the stock vertical tab strip keeps the upstream 126-400 px range.
+  const int uncollapsed_min_width =
+      space_layout_ ? tabs::kSpaceSidebarMinWidth
+                    : tabs::kVerticalTabStripUncollapsedMinWidth;
+  const int uncollapsed_max_width =
+      space_layout_ ? tabs::kSpaceSidebarMaxWidth
+                    : tabs::kVerticalTabStripUncollapsedMaxWidth;
+  const int collapse_snap_width =
+      space_layout_ ? kSpaceCollapseSnapWidth
+                    : tabs::kVerticalTabStripCollapseSnapWidth;
+
   tabs::VerticalTabStripState new_state;
-  new_state.collapsed =
-      proposed_width <= tabs::kVerticalTabStripCollapseSnapWidth;
+  new_state.collapsed = proposed_width <= collapse_snap_width;
   new_state.uncollapsed_width = target_collapse_state_.uncollapsed_width;
   if (!new_state.collapsed) {
     new_state.uncollapsed_width =
-        std::clamp(proposed_width, tabs::kVerticalTabStripUncollapsedMinWidth,
-                   tabs::kVerticalTabStripUncollapsedMaxWidth);
+        std::clamp(proposed_width, uncollapsed_min_width,
+                   uncollapsed_max_width);
     if (std::abs(new_state.uncollapsed_width -
                  tabs::kVerticalTabStripDefaultUncollapsedWidth) <
         kSnapDistance) {
@@ -993,7 +1345,16 @@ void VerticalTabStripRegionView::AddTabStripView(
   std::optional<size_t> separator_index =
       content_parent->GetIndexOf(top_button_separator_);
   CHECK(separator_index.has_value());
-  content_parent->AddChildViewAt(std::move(view), separator_index.value() + 1);
+  content_parent->AddChildViewAt(
+      std::move(view),
+      separator_index.value() + (product_sidebar_view_ ? 2 : 1));
+
+  // SetSpaceLayout can run before the tab strip exists (the region is created
+  // before InitializeTabStrip); apply it to the freshly attached strip.
+  if (space_layout_) {
+    tab_strip_view()->SetSpaceLayout(true);
+    UpdateSpaceTabStripFlex();
+  }
 
   // Pre-set the animation values to the appropriate state.
   auto* const animation_controller =
@@ -1032,6 +1393,11 @@ void VerticalTabStripRegionView::OnCollapseStateChanged(
   // Apply padding immediately at the start of the animation by including
   // the collapsing state.
   bool collapsed = state != tabs::VerticalTabStripCollapseState::kExpanded;
+  if (space_layout_) {
+    // Nothing of a collapsed Space sidebar may be clicked.
+    SetCanProcessEventsWithinSubtree(
+        state != tabs::VerticalTabStripCollapseState::kCollapsed);
+  }
 
   resize_area_->SetVisible(ShouldShowResizeArea());
 
@@ -1076,6 +1442,10 @@ gfx::Rect VerticalTabStripRegionView::GetTabStripDraggableBounds() const {
   // tab strip's max size, saving space for the bottom button container and
   // padding.
   gfx::Rect tab_strip_draggable_bounds = tab_strip_view()->GetBoundsInScreen();
+  if (space_layout_) {
+    // The Space sidebar's tab strip already spans the draggable height.
+    return tab_strip_draggable_bounds;
+  }
   tab_strip_draggable_bounds.set_height(
       GetBoundsInScreen().bottom() -
       bottom_button_container_->GetMinimumSize().height() -

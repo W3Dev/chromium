@@ -76,6 +76,11 @@ class TestSyncService : public SyncService {
   // Disabling local sync will set the account info to a default value.
   void SetLocalSyncEnabled(bool local_sync_enabled);
 
+  // CloudChromium: false stands for sync to a custom (non-Google) server.
+  void SetUploadsToGoogle(bool uploads_to_google) {
+    uploads_to_google_ = uploads_to_google;
+  }
+
   // Setters to mimic common auth error scenarios. Note that these functions
   // may change the transport state, as returned by GetTransportState().
   // SetSignedOut() resets the auth error.
@@ -134,6 +139,7 @@ class TestSyncService : public SyncService {
   TransportState GetTransportState() const override;
   UserActionableError GetUserActionableError() const override;
   bool IsLocalSyncEnabled() const override;
+  bool UploadsToGoogle() const override;
   CoreAccountInfo GetAccountInfo() const override;
   bool HasSyncConsent() const override;
   GoogleServiceAuthError GetAuthError() const override;
@@ -212,6 +218,7 @@ class TestSyncService : public SyncService {
   TransportState max_transport_state_ = TransportState::ACTIVE;
   bool has_persistent_auth_error_ = false;
   bool local_sync_enabled_ = false;
+  bool uploads_to_google_ = true;
   CoreAccountInfo account_info_;
   bool has_sync_consent_ = true;
   int outstanding_setup_in_progress_handles_ = 0;

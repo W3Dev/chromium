@@ -236,6 +236,10 @@ void PermissionContextBase::RequestPermission(
                                     content_settings_type_);
         break;
       case content::PermissionStatusSource::ACTOR_OVERRIDE:
+        PermissionsClient::Get()->OnRefusedForActor(
+            content::WebContents::FromRenderFrameHost(rfh),
+            content_settings_type_);
+        break;
       case content::PermissionStatusSource::FENCED_FRAME:
       case content::PermissionStatusSource::INSECURE_ORIGIN:
       case content::PermissionStatusSource::VIRTUAL_URL_DIFFERENT_ORIGIN:

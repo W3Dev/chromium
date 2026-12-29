@@ -265,11 +265,36 @@ bool SyncPrefs::HasKeepEverythingSynced() const {
   return pref_service_->GetBoolean(prefs::internal::kSyncKeepEverythingSynced);
 }
 
+namespace {
+// Key of the "Sync everything" flag in the per-account dictionary of selected
+// types. It is not the name of a type.
+constexpr char kKeepEverythingSyncedKey[] = "sync_everything";
+}  // namespace
+
+bool SyncPrefs::HasKeepEverythingSyncedForAccount(
+    const GaiaId& gaia_id) const {
+  const base::Value* value = GetAccountKeyedPrefDictEntry(
+      pref_service_, prefs::internal::kSelectedTypesPerAccount,
+      signin::GaiaIdHash::FromGaiaId(gaia_id), kKeepEverythingSyncedKey);
+  return value && value->is_bool() && value->GetBool();
+}
+
+void SyncPrefs::SetKeepEverythingSyncedForAccount(bool keep_everything_synced,
+                                                  const GaiaId& gaia_id) {
+  CHECK(!gaia_id.empty());
+  SetAccountKeyedPrefDictEntry(
+      pref_service_, prefs::internal::kSelectedTypesPerAccount,
+      signin::GaiaIdHash::FromGaiaId(gaia_id), kKeepEverythingSyncedKey,
+      base::Value(keep_everything_synced));
+}
+
 UserSelectableTypeSet SyncPrefs::GetSelectedTypesForAccount(
     const GaiaId& gaia_id) const {
   const signin::GaiaIdHash gaia_id_hash =
       signin::GaiaIdHash::FromGaiaId(gaia_id);
   UserSelectableTypeSet selected_types;
+  const bool keep_everything_synced =
+      cloud_account_defaults_ && HasKeepEverythingSyncedForAccount(gaia_id);
 
   for (UserSelectableType type : UserSelectableTypeSet::All()) {
     if (!IsTypeSupportedInTransportMode(type)) {
@@ -280,6 +305,8 @@ UserSelectableTypeSet SyncPrefs::GetSelectedTypesForAccount(
     bool type_enabled = false;
     if (IsTypeManagedByPolicy(type) || IsTypeManagedByCustodian(type)) {
       type_enabled = pref_service_->GetBoolean(pref_name);
+    } else if (keep_everything_synced) {
+      type_enabled = true;
     } else {
       const base::Value* pref_value = GetAccountKeyedPrefDictEntry(
           pref_service_, prefs::internal::kSelectedTypesPerAccount,
@@ -1036,6 +1063,10 @@ void SyncPrefs::MarkPartialSyncToSigninMigrationFullyDone() {
 bool SyncPrefs::IsTypeSelectedByDefaultInTransportMode(
     UserSelectableType type,
     const GaiaId& gaia_id) const {
+  if (cloud_account_defaults_) {
+    // Only open tabs are on until the person chooses more.
+    return type == UserSelectableType::kTabs;
+  }
   switch (type) {
     case UserSelectableType::kPayments:
     case UserSelectableType::kPasswords:

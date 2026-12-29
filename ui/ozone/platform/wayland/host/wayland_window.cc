@@ -495,6 +495,14 @@ void WaylandWindow::CancelDrag() {
   connection_->data_drag_controller()->CancelSession();
 }
 
+void WaylandWindow::SetAnswersFramesWhileHidden(bool answers) {
+  answers_frames_while_hidden_ = answers;
+  if (answers) {
+    // A frame may be held already.
+    frame_manager_->MaybeProcessPendingFrame();
+  }
+}
+
 void WaylandWindow::Show(bool inactive) {
   // Initially send the window geometry. After this, we only update window
   // geometry when the value in latched_state_ updates.
@@ -699,6 +707,7 @@ void WaylandWindow::OnSurfaceConfigureEvent() {
     return;
   }
   received_configure_event_ = true;
+  was_ever_configured_ = true;
   frame_manager_->MaybeProcessPendingFrame();
 }
 

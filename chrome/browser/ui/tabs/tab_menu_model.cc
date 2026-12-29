@@ -16,6 +16,9 @@
 #include "build/build_config.h"
 #include "chrome/app/chrome_command_ids.h"
 #include "chrome/app/vector_icons/vector_icons.h"
+#include "chrome/browser/cloud_chrome/cloud_tabs/cloud_tab_helper.h"
+#include "chrome/browser/cloud_chrome/cloud_tabs/cloud_tab_menu.h"
+#include "chrome/browser/cloud_chrome/vector_icons/vector_icons.h"
 #include "chrome/browser/glic/browser_ui/glic_vector_icon_manager.h"
 #include "chrome/browser/glic/public/glic_enabling.h"
 #include "chrome/browser/glic/public/glic_keyed_service.h"
@@ -507,6 +510,34 @@ void TabMenuModel::Build(tabs::TabHandle context_tab) {
               features::IsRoundedIconsEnabled() ? kOpenInNewIcon
                                                 : kOpenInNewOldIcon,
               ui::kColorMenuIcon, ui::SimpleMenuModel::kDefaultIconSize));
+    }
+  }
+
+  // CloudChromium: move a single website tab to another computer, or bring it
+  // back.
+  if (tabs::TabInterface* tab = context_tab.Get(); tab && num_tabs == 1) {
+    cloud_tab_submenu_ = cloud_chrome::cloud_tabs::AddCloudTabMenuItem(
+        this, TabStripModel::CommandMoveToCloudSpace, tab->GetContents(),
+        base::BindRepeating(
+            [](TabStripModel* strip, tabs::TabHandle handle,
+               const std::string& machine_id) {
+              if (tabs::TabInterface* chosen = handle.Get()) {
+                cloud_chrome::cloud_tabs::CloudTabHelper::CreateForWebContents(
+                    chosen->GetContents());
+                cloud_chrome::cloud_tabs::CloudTabHelper::FromWebContents(
+                    chosen->GetContents())
+                    ->set_offered_machine_id(machine_id);
+                strip->ExecuteContextMenuCommand(
+                    handle, TabStripModel::CommandMoveToCloudSpace);
+              }
+            },
+            tab_strip_, context_tab));
+    if (GetIndexOfCommandId(TabStripModel::CommandMoveToCloudSpace)) {
+      SetIconForCommandId(
+          TabStripModel::CommandMoveToCloudSpace,
+          ui::ImageModel::FromVectorIcon(
+              kCloudTabIcon, ui::kColorMenuIcon,
+              ui::SimpleMenuModel::kDefaultIconSize));
     }
   }
 

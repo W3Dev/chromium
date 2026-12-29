@@ -723,6 +723,21 @@ int IndexInParent(const aura::Window* window) {
 
 }  // namespace
 
+TEST_F(TooltipControllerTest, HiddenWindowShowsNoTooltip) {
+  view_->set_tooltip_text(u"Tooltip Text");
+  std::u16string tooltip = u"Tooltip Text";
+  wm::SetTooltipText(GetWindow(), &tooltip);
+  const gfx::Rect bounds = view_->ConvertRectToWidget(view_->bounds());
+  view_->GetWidget()->Hide();
+  helper_->controller()->UpdateTooltipFromKeyboard(bounds, GetWindow());
+  EXPECT_FALSE(helper_->IsTooltipVisible());
+
+  view_->GetWidget()->Show();
+  helper_->controller()->UpdateTooltipFromKeyboard(bounds, GetWindow());
+  EXPECT_TRUE(helper_->IsTooltipVisible());
+  helper_->HideAndReset();
+}
+
 // Verifies when capture is released the TooltipController resets state.
 // Flaky on all builders.  http://crbug.com/388268
 TEST_F(TooltipControllerTest, DISABLED_CloseOnCaptureLost) {

@@ -22,6 +22,14 @@
 #include "chrome/browser/ui/webui/connectors_internals/connectors_internals_ui.h"
 #include "chrome/browser/ui/webui/content_settings/content_settings_internals.mojom.h"
 #include "chrome/browser/ui/webui/content_settings/content_settings_ui.h"
+#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC)
+#include "chrome/browser/ui/webui/cloud_chrome_onboarding/cloud_chrome_onboarding.mojom.h"
+#include "chrome/browser/ui/webui/cloud_chrome_onboarding/cloud_chrome_onboarding_ui.h"
+#include "chrome/browser/ui/webui/cloud_chrome_remote/cloud_chrome_remote.mojom.h"
+#include "chrome/browser/ui/webui/cloud_chrome_remote/cloud_chrome_remote_ui.h"
+#include "chrome/browser/ui/webui/cloud_chrome_status/cloud_chrome_status.mojom.h"
+#include "chrome/browser/ui/webui/cloud_chrome_status/cloud_chrome_status_ui.h"
+#endif
 #include "chrome/browser/ui/webui/context_hub/context_hub.mojom.h"
 #include "chrome/browser/ui/webui/context_hub/context_hub_ui.h"
 #include "chrome/browser/ui/webui/data_sharing_internals/data_sharing_internals_ui.h"
@@ -208,6 +216,18 @@ void PopulateChromeWebUIFrameBindersPartsAllPlatforms(
   RegisterWebUIControllerInterfaceBinder<
       browser_actuator_internals::mojom::BrowserActuatorInternalsUIFactory,
       browser_actuator::BrowserActuatorInternalsUI>(map);
+
+#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC)
+  RegisterWebUIControllerInterfaceBinder<
+      cloud_chrome::remote::mojom::PageHandlerFactory,
+      CloudChromeRemoteUI>(map);
+  RegisterWebUIControllerInterfaceBinder<
+      cloud_chrome::status::mojom::PageHandlerFactory,
+      CloudChromeStatusUI>(map);
+  RegisterWebUIControllerInterfaceBinder<
+      cloud_chrome_onboarding::mojom::PageHandlerFactory,
+      CloudChromeOnboardingUI>(map);
+#endif
 
   RegisterWebUIControllerInterfaceBinder<::mojom::BluetoothInternalsHandler,
                                          BluetoothInternalsUI>(map);

@@ -435,6 +435,7 @@ bool UnloadController::RunUnloadEventsHelper(content::WebContents* contents) {
 
 bool UnloadController::BeforeUnloadFired(content::WebContents* contents,
                                          bool proceed) {
+  proceed = TabStripModel::ValidateBeforeUnloadClose(contents, proceed);
   if (!proceed) {
     DevToolsWindow::OnPageCloseCanceled(contents);
 

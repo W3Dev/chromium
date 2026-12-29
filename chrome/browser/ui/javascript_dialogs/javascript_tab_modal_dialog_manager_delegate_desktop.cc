@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <utility>
 
+#include "chrome/browser/cloud_chrome/spaces/space_browser_service.h"  // nogncheck
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface_iterator.h"
@@ -66,6 +67,15 @@ void JavaScriptTabModalDialogManagerDelegateDesktop::SetTabNeedsAttention(
 }
 
 bool JavaScriptTabModalDialogManagerDelegateDesktop::IsWebContentsForemost() {
+  // A window no one has seen is never in front, even as the only window:
+  // confirm and prompt are answered "no", and an alert waits for the person.
+  if (cloud_chrome::spaces::SpaceBrowserService::IsInUnseenAgentWindow(
+          web_contents_)) {
+    // Told to the agent, which would otherwise see only that nothing happened.
+    cloud_chrome::spaces::SpaceBrowserService::ReportAgentRefusal(
+        web_contents_, "dialog");
+    return false;
+  }
   BrowserWindowInterface* browser =
       GetLastActiveBrowserWindowInterfaceWithAnyProfile();
   if (!browser) {

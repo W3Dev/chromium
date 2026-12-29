@@ -26,7 +26,7 @@ import type {PropertyValues} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 
 import type {DraggableTileListInterface} from './drag_drop_reorder_tile_list_delegate.js';
 import {DragDropReorderTileListDelegate} from './drag_drop_reorder_tile_list_delegate.js';
-import type {ManageProfilesBrowserProxy, ProfileState} from './manage_profiles_browser_proxy.js';
+import type {CloudAccountProfile, ManageProfilesBrowserProxy, ProfileState} from './manage_profiles_browser_proxy.js';
 import {ManageProfilesBrowserProxyImpl, ProfileOrderUpdateType} from './manage_profiles_browser_proxy.js';
 import {navigateTo, NavigationMixin, ProfileCreationSteps, Routes} from './navigation_mixin.js';
 import type {ProfileCardElement} from './profile_card.js';
@@ -74,6 +74,7 @@ export class ProfilePickerMainViewElement extends
        * Profiles list supplied by ManageProfilesBrowserProxy.
        */
       profilesList_: {type: Array},
+      accountProfiles_: {type: Array},
       profilesListLoaded_: {type: Boolean},
       hideAskOnStartup_: {type: Boolean},
       askOnStartup_: {type: Boolean},
@@ -89,6 +90,8 @@ export class ProfilePickerMainViewElement extends
 
   protected accessor profilesList_: ProfileState[] = [];
   private accessor profilesListLoaded_: boolean = false;
+  // Cloud Chromium: the account's profiles that are not on this device yet.
+  protected accessor accountProfiles_: CloudAccountProfile[] = [];
   protected accessor hideAskOnStartup_: boolean = false;
   protected accessor askOnStartup_: boolean =
       loadTimeData.getBoolean('askOnStartup');
@@ -132,7 +135,23 @@ export class ProfilePickerMainViewElement extends
           'guest-mode-availability-updated',
           this.maybeUpdateGuestMode_.bind(this));
     }
+    this.addWebUiListener(
+        'cloud-account-profiles-changed',
+        (profiles: CloudAccountProfile[]) => {
+          this.accountProfiles_ = profiles;
+        });
+    this.manageProfilesBrowserProxy_.getCloudAccountProfiles().then(
+        (profiles) => {
+          this.accountProfiles_ = profiles;
+        });
     this.manageProfilesBrowserProxy_.initializeMainView();
+  }
+
+  protected onAddAccountProfileClick_(e: Event) {
+    const id = (e.currentTarget as HTMLElement).dataset['profileSyncId'];
+    if (id) {
+      this.manageProfilesBrowserProxy_.createCloudAccountProfile(id);
+    }
   }
 
   override disconnectedCallback() {

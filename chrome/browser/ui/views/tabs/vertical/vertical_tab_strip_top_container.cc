@@ -33,6 +33,11 @@
 #include "ui/views/layout/layout_types.h"
 #include "ui/views/layout/proposed_layout.h"
 #include "ui/views/view_class_properties.h"
+#include "ui/views/widget/widget.h"
+
+namespace {
+constexpr int kShowSpacesGuide = 1;
+}  // namespace
 
 DEFINE_CLASS_ELEMENT_IDENTIFIER_VALUE(
     VerticalTabStripTopContainer,
@@ -168,6 +173,24 @@ views::ProposedLayout VerticalTabStripTopContainer::CalculateProposedLayout(
       host_size.SetToMax(gfx::Size(bounds.right(), 0));
 
       current_y += pref_size.height();
+
+      if (product_button_) {
+        // Beside the collapse button where there is room (the Space sidebar's
+        // hover peek), otherwise below it.
+        gfx::Rect product_bounds(
+            bounds.right() +
+                GetLayoutConstant(
+                    LayoutConstant::kVerticalTabStripTopButtonPadding),
+            bounds.y(), pref_size.width(), pref_size.height());
+        if (product_bounds.right() > host_size.width()) {
+          product_bounds.set_origin(gfx::Point(bounds.x(), current_y));
+          if (product_button_visible_) {
+            current_y = product_bounds.bottom();
+          }
+        }
+        layout.child_layouts.emplace_back(
+            product_button_.get(), product_button_visible_, product_bounds);
+      }
     }
 
     if (combo_button_) {
@@ -280,6 +303,16 @@ views::ProposedLayout VerticalTabStripTopContainer::CalculateProposedLayout(
           bounds.bottom() +
           GetLayoutConstant(
               LayoutConstant::kVerticalTabStripCollapsedVerticalPadding);
+
+      if (product_button_) {
+        const gfx::Rect product_bounds(
+            bounds.right() +
+                GetLayoutConstant(
+                    LayoutConstant::kVerticalTabStripTopButtonPadding),
+            bounds.y(), pref_size.width(), pref_size.height());
+        layout.child_layouts.emplace_back(
+            product_button_.get(), product_button_visible_, product_bounds);
+      }
     }
 
     const int collapsed_width =
@@ -339,6 +372,47 @@ views::LabelButton* VerticalTabStripTopContainer::AddChildButtonFor(
   return container_button_ptr;
 }
 
+TopContainerButton* VerticalTabStripTopContainer::AddProductButton(
+    const gfx::VectorIcon& icon) {
+  if (!product_button_) {
+    // Right after the collapse button, so keyboard focus follows the layout.
+    product_button_ = AddChildViewAt(std::make_unique<TopContainerButton>(),
+                                     GetIndexOf(collapse_button_).value() + 1);
+    product_button_->SetVisible(false);
+    product_button_icon_ = &icon;
+    UpdateProductButtonIcon();
+  }
+  return product_button_;
+}
+
+void VerticalTabStripTopContainer::SetProductButtonVisible(bool visible) {
+  if (!product_button_ || product_button_visible_ == visible) {
+    return;
+  }
+  product_button_visible_ = visible;
+  product_button_->SetVisible(visible);
+  InvalidateLayout();
+}
+
+void VerticalTabStripTopContainer::UpdateProductButtonIcon() {
+  if (product_button_) {
+    product_button_->UpdateIcon(
+        ui::ImageModel::FromVectorIcon(*product_button_icon_));
+  }
+}
+
+void VerticalTabStripTopContainer::AddedToWidget() {
+  paint_as_active_subscription_ =
+      GetWidget()->RegisterPaintAsActiveChangedCallback(base::BindRepeating(
+          &VerticalTabStripTopContainer::UpdateProductButtonIcon,
+          base::Unretained(this)));
+  UpdateProductButtonIcon();
+}
+
+void VerticalTabStripTopContainer::RemovedFromWidget() {
+  paint_as_active_subscription_ = {};
+}
+
 TabStripComboButton* VerticalTabStripTopContainer::GetComboButton() {
   return combo_button_.get();
 }
@@ -352,6 +426,11 @@ bool VerticalTabStripTopContainer::IsPositionInWindowCaption(
 
   if (collapse_button_ && collapse_button_->GetVisible() &&
       IsHitInView(collapse_button_, point)) {
+    return false;
+  }
+
+  if (product_button_ && product_button_->GetVisible() &&
+      IsHitInView(product_button_, point)) {
     return false;
   }
 
@@ -380,6 +459,10 @@ void VerticalTabStripTopContainer::ShowContextMenuForViewImpl(
     context_menu_model_->SetElementIdentifierAt(
         context_menu_model_->GetItemCount() - 1,
         kToggleVerticalTabsExpandOnHoverElementId);
+    if (product_button_ && browser_->GetProfile()->GetPrefs()->GetBoolean(
+                               prefs::kCloudChromeSpacesEnabled)) {
+      context_menu_model_->AddItem(kShowSpacesGuide, u"Show Spaces guide");
+    }
 
     int32_t menu_runner_flags =
         views::MenuRunner::HAS_MNEMONICS | views::MenuRunner::CONTEXT_MENU;
@@ -415,6 +498,9 @@ bool VerticalTabStripTopContainer::IsCommandIdChecked(int command_id) const {
 }
 
 bool VerticalTabStripTopContainer::IsCommandIdEnabled(int command_id) const {
+  if (command_id == kShowSpacesGuide) {
+    return true;
+  }
   if (command_id == IDC_TOGGLE_VERTICAL_TABS_EXPAND_ON_HOVER) {
     return true;
   }
@@ -425,6 +511,9 @@ void VerticalTabStripTopContainer::ExecuteCommand(int command_id,
                                                   int event_flags) {
   if (command_id == IDC_TOGGLE_VERTICAL_TABS_EXPAND_ON_HOVER) {
     chrome::ExecuteCommand(browser_, command_id);
+  } else if (command_id == kShowSpacesGuide) {
+    browser_->GetProfile()->GetPrefs()->SetBoolean(
+        prefs::kCloudChromeStatusHintDismissed, false);
   }
 }
 
@@ -478,6 +567,11 @@ int VerticalTabStripTopContainer::GetPreferredWidth() const {
   if (collapse_button_) {
     total_width +=
         collapse_button_->GetPreferredSize().width() +
+        GetLayoutConstant(LayoutConstant::kVerticalTabStripTopButtonPadding);
+  }
+  if (product_button_ && product_button_visible_) {
+    total_width +=
+        product_button_->GetPreferredSize().width() +
         GetLayoutConstant(LayoutConstant::kVerticalTabStripTopButtonPadding);
   }
   return total_width;

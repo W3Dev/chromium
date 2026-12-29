@@ -185,6 +185,8 @@ class ChromePermissionsClient : public permissions::PermissionsClient {
   bool CanPromptSystemPermission(ContentSettingsType type) const override;
   bool IsActorOperatingOnWebContents(
       content::WebContents* web_contents) const override;
+  void OnRefusedForActor(content::WebContents* web_contents,
+                         ContentSettingsType type) override;
 
  private:
   bool IsPrivilegedInternalWebUIForUIRouting(

@@ -459,6 +459,7 @@ chromium-metrics-reviews@google.com.
   <variant name="MemorySaver" summary="Memory Saver chip"/>
   <variant name="MultistepFilter" summary="Multistep filter"/>
   <variant name="OnDeviceAi" summary="On-device AI"/>
+  <variant name="CloudTab" summary="CloudChromium cloud tab"/>
   <variant name="PaymentsChurnedUsers" summary="Payments churned users"/>
   <variant name="PaymentsOfferNotification"
       summary="Payments offers and rewards"/>
@@ -1095,6 +1096,7 @@ chromium-metrics-reviews@google.com.
 <variants name="WebUIName">
   <variant name=""/>
   <variant name=".BookmarksSidePanel"/>
+  <variant name=".CloudChromeCommandBar"/>
   <variant name=".CommentsSidePanel"/>
   <variant name=".Compose"/>
   <variant name=".ContextualTasks"/>

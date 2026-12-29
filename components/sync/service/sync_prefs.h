@@ -92,6 +92,22 @@ class SyncPrefs {
   // types may be disabled e.g. due to enterprise policy.
   bool HasKeepEverythingSynced() const;
 
+  // CloudChromium (design 04-account-sync, "Defaults"): a CloudChromium
+  // account is not a Google account, and its types are chosen differently. By
+  // default only open tabs are on (device info always syncs); every other type
+  // is off until the person turns it on or chooses "Sync everything", which is
+  // remembered per account. Set once by SyncServiceImpl when sync uses a
+  // custom account source.
+  void SetCloudAccountDefaults(bool enabled) {
+    cloud_account_defaults_ = enabled;
+  }
+  bool HasCloudAccountDefaults() const { return cloud_account_defaults_; }
+
+  // "Sync everything" of a CloudChromium account (false by default).
+  bool HasKeepEverythingSyncedForAccount(const GaiaId& gaia_id) const;
+  void SetKeepEverythingSyncedForAccount(bool keep_everything_synced,
+                                         const GaiaId& gaia_id);
+
   // Returns the set of types that the user has selected to be synced.
   // This is only used for syncing users and takes HasKeepEverythingSynced()
   // into account (i.e. returns "all types").
@@ -302,6 +318,9 @@ class SyncPrefs {
   PrefChangeRegistrar pref_change_registrar_;
 
   bool batch_updating_selected_types_ = false;
+
+  // See SetCloudAccountDefaults().
+  bool cloud_account_defaults_ = false;
 
   // Caches the value of the kEnableLocalSyncBackend pref to avoid it flipping
   // during the lifetime of the service.

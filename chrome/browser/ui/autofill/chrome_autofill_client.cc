@@ -33,6 +33,7 @@
 #include "chrome/browser/actor/actor_surface_handle.h"
 #include "chrome/browser/actor/actor_task.h"
 #include "chrome/browser/affiliations/affiliation_service_factory.h"
+#include "chrome/browser/cloud_chrome/spaces/space_browser_service.h"  // nogncheck
 #include "chrome/browser/autofill/address_normalizer_factory.h"
 #include "chrome/browser/autofill/android/save_update_address_profile_prompt_mode.h"
 #include "chrome/browser/autofill/autocomplete_history_manager_factory.h"
@@ -906,6 +907,14 @@ ChromeAutofillClient::ShowAutofillSuggestions(
 
   const SuggestionUiSessionId session_id =
       AutofillSuggestionController::GenerateSuggestionUiSessionId();
+#if !BUILDFLAG(IS_ANDROID)
+  // No list of suggestions over a tab an agent holds: it is a real window, and
+  // its entries are the person's data.
+  if (cloud_chrome::spaces::SpaceBrowserService::IsAgentHeldContents(
+          web_contents())) {
+    return session_id;
+  }
+#endif
   base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
       FROM_HERE,
       base::BindOnce(&ChromeAutofillClient::ShowAutofillSuggestionsImpl,
@@ -1115,6 +1124,15 @@ bool ChromeAutofillClient::IsAutofillTypeBlockedByPolicy(
   AutofillPolicyService* service =
       AutofillPolicyServiceFactory::GetForProfile(GetProfile());
   return service && service->IsAutofillTypeBlockedByPolicy(url, category);
+}
+
+bool ChromeAutofillClient::IsTabHeldByAgent() const {
+#if !BUILDFLAG(IS_ANDROID)
+  return cloud_chrome::spaces::SpaceBrowserService::IsAgentsSubmission(
+      web_contents());
+#else
+  return false;
+#endif
 }
 
 bool ChromeAutofillClient::IsAutocompleteEnabled() const {

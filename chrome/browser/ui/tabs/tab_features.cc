@@ -4,6 +4,8 @@
 
 #include "chrome/browser/ui/tabs/public/tab_features.h"
 
+#include "chrome/browser/ui/views/cloud_chrome/cloud_tab_chip.h"
+
 #include <stdint.h>
 
 #include <memory>
@@ -521,6 +523,12 @@ void TabFeatures::Init(TabInterface& tab, Profile* profile) {
                   *tab.GetBrowserWindowInterface()),
               page_actions::PageActionPropertiesProvider(),
               pinned_actions_model);
+
+  // CloudChromium: the chip of a tab moved to the cloud.
+  if (!profile->IsOffTheRecord() && !profile->IsGuestSession()) {
+    cloud_tab_chip_ = std::make_unique<cloud_chrome::CloudTabChip>(
+        tab, *page_action_controller_);
+  }
 
   if (page_action_controller_->ActionExists(kActionShowTranslate)) {
     translate_page_action_controller_ =

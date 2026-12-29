@@ -100,6 +100,13 @@ class TargetHandler : public DevToolsDomainHandler,
   Response LoadTarget(const std::string& target_id) override;
   Response CloseTarget(const std::string& target_id,
                        bool* out_success) override;
+  Response GetDocumentIdentity(const std::string& target_id,
+                               std::string* out_document_identity) override;
+  Response CloseTargetIfUnchanged(
+      const std::string& target_id,
+      const std::string& expected_document_identity,
+      const std::string& expected_url,
+      bool* out_closed) override;
   void ExposeDevToolsProtocol(
       const std::string& target_id,
       std::optional<std::string> binding_name,

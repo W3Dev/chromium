@@ -35,6 +35,7 @@
 #include "chrome/browser/signin/account_preview_data_service_factory.h"
 #include "chrome/browser/signin/chrome_signin_client_factory.h"
 #include "chrome/browser/signin/chrome_signin_pref_names.h"
+#include "chrome/browser/cloud_chrome/account/cloud_account_service.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
 #include "chrome/browser/signin/signin_error_controller_factory.h"
 #include "chrome/browser/signin/signin_promo.h"
@@ -1253,13 +1254,27 @@ base::DictValue PeopleHandler::GetSyncStatusDictionary() const {
   // merging it with the `hasError` message.
   signin_util::SignedInState signed_in_state =
       signin_util::GetSignedInState(identity_manager);
+  // CloudChromium: a profile that syncs with the CloudChromium account is
+  // "syncing" as far as the sync controls are concerned, and the account is
+  // not a Google one. Google's identity stack is not involved.
+  cloud_chrome::account::CloudAccountService* cloud_account =
+      cloud_chrome::account::CloudAccountService::Get();
+  const bool cloud_account_syncing = cloud_account &&
+                                     cloud_account->signed_in() &&
+                                     cloud_account->linked() && service &&
+                                     !service->GetAccountInfo().IsEmpty();
+  if (cloud_account_syncing) {
+    signed_in_state = signin_util::SignedInState::kSyncing;
+  }
   sync_status.Set("signedInState",
                   static_cast<int>(
                       signed_in_state == signin_util::SignedInState::kSyncPaused
                           ? signin_util::SignedInState::kSyncing
                           : signed_in_state));
   sync_status.Set("signedInUsername",
-                  signin_ui_util::GetAuthenticatedUsername(profile_));
+                  cloud_account_syncing
+                      ? base::UTF8ToUTF16(cloud_account->email())
+                      : signin_ui_util::GetAuthenticatedUsername(profile_));
   sync_status.Set("hasUnrecoverableError",
                   service && service->HasUnrecoverableError());
 #if BUILDFLAG(IS_CHROMEOS)
@@ -1322,9 +1337,19 @@ void PeopleHandler::PushSyncPrefs() {
   // IsInitialSyncFeatureSetupComplete()==false is special-cased to avoid that
   // the user enters the custom passphrase before confirming they want to
   // complete the sync setup flow.
+  // CloudChromium: sync runs in transport mode, so there is no first-time
+  // sync setup to confirm and `IsInitialSyncFeatureSetupComplete()` is never
+  // true. Without this a second install of an account that uses its own
+  // passphrase would never be asked for it.
+  cloud_chrome::account::CloudAccountService* cloud_account =
+      cloud_chrome::account::CloudAccountService::Get();
+  const bool cloud_account_syncing =
+      cloud_account && cloud_account->signed_in() && cloud_account->linked() &&
+      !service->GetAccountInfo().IsEmpty();
   args.Set("passphraseRequired",
            sync_user_settings->IsPassphraseRequired() &&
-               sync_user_settings->IsInitialSyncFeatureSetupComplete());
+               (sync_user_settings->IsInitialSyncFeatureSetupComplete() ||
+                cloud_account_syncing));
 
   // Same as above, we call IsTrustedVaultKeyRequired() here instead of.
   // IsTrustedVaultKeyRequiredForPreferredDataTypes().

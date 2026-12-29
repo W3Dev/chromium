@@ -32,7 +32,13 @@ void SetIsFirstRun(bool is_first_run) {
   if (is_first_run) {
     // This switch is added by InProcessBrowserTest
     base::CommandLine::ForCurrentProcess()->RemoveSwitch(switches::kNoFirstRun);
+    // Without this switch the Cloud Chromium onboarding replaces the screen
+    // these tests are about.
+    base::CommandLine::ForCurrentProcess()->AppendSwitch(
+        switches::kForceFirstRun);
   } else {
+    base::CommandLine::ForCurrentProcess()->RemoveSwitch(
+        switches::kForceFirstRun);
     base::CommandLine::ForCurrentProcess()->AppendSwitch(switches::kNoFirstRun);
   }
 

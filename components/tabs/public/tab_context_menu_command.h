@@ -43,6 +43,9 @@ enum TabContextMenuCommand {
   CommandAiModeUnshare,
   CommandToggleFocusGroup,
   CommandCopyLinks,
+  // CloudChromium: open chrome://cloud-chrome-remote to move this tab into a
+  // Cloud Space.
+  CommandMoveToCloudSpace,
 };
 // LINT.ThenChange(//tools/metrics/histograms/metadata/tab/histograms.xml:TabContextMenuCommand)
 

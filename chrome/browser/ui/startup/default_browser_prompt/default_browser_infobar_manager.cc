@@ -2,6 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include "chrome/browser/cloud_chrome/spaces/space_browser_service.h"  // nogncheck
 #include "chrome/browser/ui/startup/default_browser_prompt/default_browser_infobar_manager.h"
 
 #include <utility>
@@ -31,6 +32,7 @@
 #include "chrome/grit/generated_resources.h"
 #include "components/infobars/core/infobar.h"
 #include "components/prefs/pref_service.h"
+#include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/web_contents.h"
 #include "ui/base/l10n/l10n_util.h"
 
@@ -190,6 +192,16 @@ void DefaultBrowserInfoBarManager::OnTabStripModelChanged(
     const TabStripSelectionChange& selection) {
   if (change.type() == TabStripModelChange::kInserted) {
     for (const auto& contents : change.GetInsert()->contents) {
+      // A window can have been accepted before it was marked as an agent's, so
+      // the tab's window is asked again. The migrated prompt (above) has its own
+      // filter, in chrome/browser/ui/infobars/browser_infobar_registry.cc.
+      tabs::TabInterface* tab =
+          tabs::TabInterface::MaybeGetFromContents(contents.contents);
+      if (tab &&
+          cloud_chrome::spaces::SpaceBrowserService::WasOpenedHiddenWindow(
+              tab->GetBrowserWindowInterface())) {
+        continue;
+      }
       if (!infobars_.contains(contents.contents)) {
         CreateInfoBarForWebContents(contents.contents,
                                     tab_strip_model->profile());

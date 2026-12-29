@@ -46,7 +46,9 @@ export interface PrivacyPageVisibility {
 
 function createPageVisibility(): PageVisibility|undefined {
   if (!loadTimeData.getBoolean('isGuest')) {
-    return undefined;
+    // Cloud Chromium: Google sign-in is not offered, so the "You and Google"
+    // section is hidden. The CloudChromium account page replaces it.
+    return {people: false};
   }
 
   // <if expr="not is_chromeos">

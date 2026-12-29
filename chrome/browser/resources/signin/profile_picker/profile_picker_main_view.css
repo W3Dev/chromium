@@ -186,3 +186,21 @@ cr-checkbox {
     --iron-icon-stroke-color: rgb(48, 48, 50);
   }
 }
+
+/* Cloud Chromium: "Profiles on your account". */
+#accountProfiles {
+  align-items: center;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+#accountProfiles .account-profile {
+  min-width: 240px;
+}
+
+#accountProfiles .account-profile-add {
+  color: var(--cr-link-color);
+  margin-inline-start: 12px;
+}

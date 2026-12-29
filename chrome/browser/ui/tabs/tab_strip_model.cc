@@ -36,10 +36,14 @@
 #include "base/notimplemented.h"
 #include "base/notreached.h"
 #include "base/observer_list.h"
+#include "base/strings/escape.h"
+#include "base/supports_user_data.h"
 #include "base/trace_event/common/trace_event_common.h"
 #include "base/trace_event/trace_event.h"
 #include "base/types/pass_key.h"
 #include "build/build_config.h"
+#include "chrome/browser/cloud_chrome/cloud_tabs/cloud_tab_helper.h"
+#include "chrome/browser/cloud_chrome/cloud_tabs/cloud_tab_menu.h"
 #include "chrome/app/chrome_command_ids.h"
 #include "chrome/browser/content_settings/host_content_settings_map_factory.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_panel_controller.h"
@@ -136,6 +140,19 @@ using content::WebContents;
 namespace {
 
 TabGroupModelFactory* factory_instance = nullptr;
+const char kBeforeUnloadCloseGuardKey[] =
+    "cloud_chrome_before_unload_close_guard";
+
+class BeforeUnloadCloseGuardData final : public base::SupportsUserData::Data {
+ public:
+  explicit BeforeUnloadCloseGuardData(base::RepeatingCallback<bool()> guard)
+      : guard_(std::move(guard)) {}
+
+  bool Run() { return guard_.Run(); }
+
+ private:
+  base::RepeatingCallback<bool()> guard_;
+};
 
 // Works similarly to base::AutoReset but checks for access from the wrong
 // thread as well as ensuring that the previous value of the re-entrancy guard
@@ -273,6 +290,7 @@ bool ShouldActivateWindowForContextMenuCommand(
     case TabStripModel::CommandAiModeUnshare:
     case TabStripModel::CommandToggleFocusGroup:
     case TabStripModel::CommandCopyLinks:
+    case TabStripModel::CommandMoveToCloudSpace:
       return true;
   }
 }
@@ -1606,6 +1624,38 @@ void TabStripModel::CloseWebContents(content::WebContents* contents,
 void TabStripModel::CloseWebContentsAt(int index, uint32_t close_types) {
   CHECK(ContainsIndex(index));
   CloseWebContents(GetWebContentsAt(index), close_types);
+}
+
+// static
+void TabStripModel::SetBeforeUnloadCloseGuard(
+    content::WebContents* contents,
+    base::RepeatingCallback<bool()> guard) {
+  if (!contents) {
+    return;
+  }
+  contents->SetUserData(
+      kBeforeUnloadCloseGuardKey,
+      guard ? std::make_unique<BeforeUnloadCloseGuardData>(std::move(guard))
+            : nullptr);
+}
+
+// static
+bool TabStripModel::ValidateBeforeUnloadClose(
+    content::WebContents* contents,
+    bool user_proceeded) {
+  if (!contents) {
+    return false;
+  }
+  auto* close_guard = static_cast<BeforeUnloadCloseGuardData*>(
+      contents->GetUserData(kBeforeUnloadCloseGuardKey));
+  if (!close_guard) {
+    return user_proceeded;
+  }
+  const bool authorized = user_proceeded && close_guard->Run();
+  // This guard applies to exactly one tab-close attempt, including a user
+  // dismissal or an authorization failure after the dialog was accepted.
+  contents->SetUserData(kBeforeUnloadCloseGuardKey, nullptr);
+  return authorized;
 }
 
 bool TabStripModel::TabsNeedLoadingUI() const {
@@ -3413,6 +3463,13 @@ bool TabStripModel::IsContextMenuCommandEnabled(
 
     case CommandToggleVertical:
       return true;
+
+    case CommandMoveToCloudSpace: {
+      // Greyed out for addresses only this computer can reach.
+      return context_tab_ptr &&
+             cloud_chrome::cloud_tabs::IsCloudTabMenuItemEnabled(
+                 context_tab_ptr->GetContents());
+    }
   }
   SCOPED_CRASH_KEY_NUMBER("TabStripModel", "command_id", command_id);
   NOTREACHED() << "Unsupported command: " << command_id;
@@ -3832,6 +3889,19 @@ void TabStripModel::ExecuteContextMenuCommand(tabs::TabHandle context_tab,
         break;
       }
       controller->UnshareTabs(GetTabsForCommand(context_tab));
+      break;
+    }
+
+    case CommandMoveToCloudSpace: {
+      using CloudTabHelper = cloud_chrome::cloud_tabs::CloudTabHelper;
+      content::WebContents* contents = context_tab_ptr->GetContents();
+      auto* cloud = CloudTabHelper::FromWebContents(contents);
+      if (!cloud || !(cloud->moving() ||
+                      cloud->state() == CloudTabHelper::State::kAsking)) {
+        // The person follows the tab, and sees a question it may ask.
+        ActivateTabAt(GetIndexOfTab(context_tab_ptr));
+      }
+      cloud_chrome::cloud_tabs::RunCloudTabMenuItem(contents);
       break;
     }
     case CommandGlicUnshare: {

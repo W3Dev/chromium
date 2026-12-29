@@ -82,6 +82,7 @@
 #include "chrome/browser/chrome_content_browser_client_binder_policies.h"
 #include "chrome/browser/chrome_content_browser_client_navigation_throttles.h"
 #include "chrome/browser/chrome_content_browser_client_parts.h"
+#include "chrome/browser/cloud_chrome/spaces/space_browser_service.h"  // nogncheck
 #include "chrome/browser/content_settings/cookie_settings_factory.h"
 #include "chrome/browser/content_settings/host_content_settings_map_factory.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_ui_service.h"
@@ -4491,6 +4492,17 @@ base::OnceClosure ChromeContentBrowserClient::SelectClientCertificate(
       !matching_certificates.empty() ? std::move(matching_certificates)
                                      : std::move(nonmatching_certificates);
 
+  // (CloudChromium) An agent chooses no certificate, and a chooser would sit in
+  // a window no one looks at. The request is cancelled (the delegate goes away
+  // unanswered) rather than continued without one: that answer is remembered
+  // for the host, and the person would not be asked when they come themselves.
+  if (!client_cert_choices.empty() &&
+      cloud_chrome::spaces::SpaceBrowserService::IsAgentsPage(web_contents)) {
+    cloud_chrome::spaces::SpaceBrowserService::ReportAgentRefusal(
+        web_contents, "client_certificate", /*main_navigation=*/true);
+    return base::OnceClosure();
+  }
+
   return ShowSSLClientCertificateSelector(web_contents, cert_request_info,
                                           std::move(client_cert_choices),
                                           std::move(delegate));
@@ -4614,6 +4626,24 @@ bool ChromeContentBrowserClient::CanCreateWindow(
       Profile::FromBrowserContext(web_contents->GetBrowserContext());
   CHECK(profile, base::NotFatalUntil::M163);
   *no_javascript_access = false;
+
+#if !BUILDFLAG(IS_ANDROID)
+  // What a page in an agent's Space opens becomes a tab there (the browser's
+  // delegate sees to it), up to the limit. A picture-in-picture window would be
+  // one in front of the person.
+  if (cloud_chrome::spaces::SpaceBrowserService::IsAgentsPage(web_contents)) {
+    if (disposition ==
+        ui::mojom::WindowOpenDisposition::kNewPictureInPicture) {
+      cloud_chrome::spaces::SpaceBrowserService::ReportAgentRefusal(
+          web_contents, "new_tab", /*main_navigation=*/false, target_url);
+      return false;
+    }
+    if (!cloud_chrome::spaces::SpaceBrowserService::MayAgentPageOpenTab(
+            web_contents, user_gesture, target_url)) {
+      return false;
+    }
+  }
+#endif
 
   // A privileged WebContents (see //chrome's PrivilegedWebContents) must not
   // create related windows: the new window would share an opener relationship
@@ -7659,6 +7689,18 @@ ChromeContentBrowserClient::CreateLoginDelegate(
     bool do_not_prompt_for_login,
     content::GuestPageHolder* guest,
     content::LoginDelegate::LoginAuthRequiredCallback auth_required_callback) {
+#if !BUILDFLAG(IS_ANDROID)
+  // The browser's own sign-in box is for a person: the request fails, and the
+  // agent is told why.
+  if (web_contents &&
+      cloud_chrome::spaces::SpaceBrowserService::IsAgentHeldContents(
+          web_contents)) {
+    cloud_chrome::spaces::SpaceBrowserService::ReportAgentRefusal(
+        web_contents, "http_sign_in",
+        is_request_for_primary_main_frame_navigation);
+    return nullptr;
+  }
+#endif
 #if BUILDFLAG(IS_CHROMEOS)
   // Negotiate challenge is handled via GSSAPI library, which can not receive
   // external credentials. However, on ChromeOS we can suggest the user to
@@ -7781,6 +7823,16 @@ bool ChromeContentBrowserClient::HandleExternalProtocol(
     // If actor is active, bail out early to prevent it from launching external
     // applications.
     return false;
+  }
+  // Nor does a local agent's page start a program, also not one the person
+  // once allowed the site to open: they may never have seen this page. It
+  // counts as handled, since an error page would replace the one the agent
+  // works on.
+  if (cloud_chrome::spaces::SpaceBrowserService::IsAgentHeldContents(
+          web_contents)) {
+    cloud_chrome::spaces::SpaceBrowserService::ReportAgentRefusal(
+        web_contents, "other_program");
+    return true;
   }
 #endif  //! BUILDFLAG(IS_ANDROID)
 
@@ -8456,6 +8508,19 @@ bool ChromeContentBrowserClient::IsClipboardPasteAllowed(
     content::RenderFrameHost* render_frame_host) {
   CHECK(render_frame_host, base::NotFatalUntil::M163);
 
+#if !BUILDFLAG(IS_ANDROID)
+  // Nothing of the person's clipboard goes into a page an agent works on, even
+  // where the site may read it.
+  content::WebContents* agents_contents =
+      content::WebContents::FromRenderFrameHost(render_frame_host);
+  if (cloud_chrome::spaces::SpaceBrowserService::IsAgentsPage(
+          agents_contents)) {
+    cloud_chrome::spaces::SpaceBrowserService::ReportAgentRefusal(
+        agents_contents, "clipboard");
+    return false;
+  }
+#endif
+
   // Standard web pages must hold frame focus to read clipboard data,
   // preventing background tabs and subframes from scraping the clipboard.
   //
@@ -9055,6 +9120,14 @@ bool ChromeContentBrowserClient::HasErrorPage(int http_status_code) {
 std::unique_ptr<content::IdentityRequestDialogController>
 ChromeContentBrowserClient::CreateIdentityRequestDialogController(
     content::WebContents* web_contents) {
+#if !BUILDFLAG(IS_ANDROID)
+  // No sign-in sheet of the browser's for an agent: the base class shows none,
+  // and sites then fall back to a page of their own.
+  if (cloud_chrome::spaces::SpaceBrowserService::IsAgentHeldContents(
+          web_contents)) {
+    return std::make_unique<content::IdentityRequestDialogController>();
+  }
+#endif
   return std::make_unique<IdentityDialogController>(web_contents);
 }
 
@@ -10141,6 +10214,11 @@ ChromeContentBrowserClient::GetClipboardTypesIfPolicyApplied(
 #if !BUILDFLAG(IS_ANDROID)
 bool ChromeContentBrowserClient::ShouldDisallowCredentialRequest(
     content::WebContents* web_contents) {
+  // A passkey prompt is for a person. Most sites fall back to a password.
+  if (cloud_chrome::spaces::SpaceBrowserService::IsAgentHeldContents(
+          web_contents)) {
+    return true;
+  }
   if (!base::FeatureList::IsEnabled(password_manager::features::kActorLogin)) {
     return false;
   }
@@ -10151,12 +10229,50 @@ bool ChromeContentBrowserClient::ShouldDisallowCredentialRequest(
 bool ChromeContentBrowserClient::IsFileSystemAccessApiFilePickerAllowed(
     WebContents* web_contents) {
 #if !BUILDFLAG(IS_ANDROID)
+  // As FileSelectHelper: no file chooser on the person's screen.
+  if (cloud_chrome::spaces::SpaceBrowserService::IsAgentHeldContents(
+          web_contents)) {
+    cloud_chrome::spaces::SpaceBrowserService::ReportAgentRefusal(
+        web_contents, "file_needed");
+    return false;
+  }
   if (base::FeatureList::IsEnabled(
           actor::kGlicBlockFileSystemAccessApiFilePicker)) {
     return !IsActorActingOnWebContents(web_contents);
   }
 #endif
   return true;
+}
+
+bool ChromeContentBrowserClient::ShouldRefuseClipboardWrite(
+    content::RenderFrameHost* rfh) {
+#if !BUILDFLAG(IS_ANDROID)
+  // The clipboard is the person's: a page an agent works on leaves it alone.
+  content::WebContents* web_contents =
+      content::WebContents::FromRenderFrameHost(rfh);
+  if (cloud_chrome::spaces::SpaceBrowserService::IsAgentsPage(web_contents)) {
+    cloud_chrome::spaces::SpaceBrowserService::ReportAgentRefusal(
+        web_contents, "clipboard");
+    return true;
+  }
+#endif
+  return false;
+}
+
+bool ChromeContentBrowserClient::ShouldRefusePopupWidget(
+    content::RenderFrameHost* rfh) {
+#if !BUILDFLAG(IS_ANDROID)
+  // A list or a date picker would open as a real window on the person's screen.
+  content::WebContents* web_contents =
+      content::WebContents::FromRenderFrameHost(rfh);
+  if (cloud_chrome::spaces::SpaceBrowserService::IsInUnseenAgentWindow(
+          web_contents)) {
+    cloud_chrome::spaces::SpaceBrowserService::ReportAgentRefusal(
+        web_contents, "popup_list");
+    return true;
+  }
+#endif
+  return false;
 }
 
 bool ChromeContentBrowserClient::ShouldSkipBeforeUnloadDialog(
@@ -10170,6 +10286,11 @@ bool ChromeContentBrowserClient::ShouldSkipBeforeUnloadDialog(
     return true;
   }
 #if !BUILDFLAG(IS_ANDROID)
+  // "Leave this page?" would hold an agent's tab with no one there to answer.
+  if (cloud_chrome::spaces::SpaceBrowserService::IsAgentHeldContents(
+          content::WebContents::FromRenderFrameHost(rfh))) {
+    return true;
+  }
   if (!base::FeatureList::IsEnabled(
           actor::kGlicSkipBeforeUnloadDialogAndNavigate)) {
     return false;

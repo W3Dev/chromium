@@ -102,6 +102,10 @@
 #include "chrome/browser/ui/webui/app_service_internals/app_service_internals_ui.h"
 #include "chrome/browser/ui/webui/autofill_ml_internals/autofill_ml_internals_ui.h"
 #include "chrome/browser/ui/webui/bookmarks/bookmarks_ui.h"
+#include "chrome/browser/ui/webui/cloud_chrome_command_bar/command_bar_ui.h"
+#include "chrome/browser/ui/webui/cloud_chrome_onboarding/cloud_chrome_onboarding_ui.h"
+#include "chrome/browser/ui/webui/cloud_chrome_remote/cloud_chrome_remote_ui.h"
+#include "chrome/browser/ui/webui/cloud_chrome_status/cloud_chrome_status_ui.h"
 #include "chrome/browser/ui/webui/color_pipeline_internals/color_pipeline_internals_ui.h"
 #include "chrome/browser/ui/webui/commerce/shopping_insights_side_panel_ui.h"
 #include "chrome/browser/ui/webui/craft/craft_ui.h"
@@ -365,6 +369,10 @@ void RegisterChromeWebUIConfigs() {
   map.AddWebUIConfig(std::make_unique<AutofillMlInternalsUIConfig>());
   map.AddWebUIConfig(std::make_unique<BookmarksSidePanelUIConfig>());
   map.AddWebUIConfig(std::make_unique<BookmarksUIConfig>());
+  map.AddWebUIConfig(std::make_unique<CloudChromeRemoteUIConfig>());
+  map.AddWebUIConfig(std::make_unique<CloudChromeCommandBarUIConfig>());
+  map.AddWebUIConfig(std::make_unique<CloudChromeStatusUIConfig>());
+  map.AddWebUIConfig(std::make_unique<CloudChromeOnboardingUIConfig>());
   map.AddWebUIConfig(std::make_unique<ColorPipelineInternalsUIConfig>());
   map.AddWebUIConfig(std::make_unique<CommentsSidePanelUIConfig>());
   map.AddWebUIConfig(

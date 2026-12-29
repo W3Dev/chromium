@@ -187,6 +187,11 @@ inline constexpr char kChroMenuSearchScoring[] = "chro-menu-search-scoring";
 // Comma-separated list of SSL cipher suites to disable.
 inline constexpr char kCipherSuiteBlacklist[] = "cipher-suite-blacklist";
 
+// Overrides the page Cloud Chromium opens as the first tab of the first launch
+// of a user data dir (see chrome/browser/cloud_chrome/first_run_landing.h).
+// Used by tests to point the landing tab at a local page.
+inline constexpr char kCloudChromeFirstRunUrl[] = "cloudchromium-first-run-url";
+
 // Prints licensing information (same content as found in about:credits) and
 // quits.
 inline constexpr char kCredits[] = "credits";
@@ -314,6 +319,23 @@ inline constexpr char kEnableAudioDebugRecordingsFromExtension[] =
 
 // Enable auto-reload of pages on top-level error.
 inline constexpr char kEnableAutoReload[] = "enable-auto-reload";
+
+// Force-enables Cloud Chromium's Spaces (the Space sidebar, the Spaces overview
+// and the Space-aware command bar) and the experimental cloud browsing rows,
+// regardless of the profile preferences. Used by tests and automation.
+inline constexpr char kEnableCloudBrowsing[] = "enable-cloud-browsing";
+
+// Turns Cloud Chromium's Spaces off for every profile, whatever the
+// chrome://settings/appearance preference says, so the window is stock.
+// --enable-cloud-browsing wins over it. Used by tests and to compare stock
+// behaviour.
+inline constexpr char kDisableSpaces[] = "disable-spaces";
+
+// Test-only. Browser tests run with --disable-spaces by default so upstream
+// suites see the stock window; a Cloud Chromium test that needs the real,
+// default-on Spaces preference passes this switch to opt out of that default.
+inline constexpr char kSpacesFollowPrefForTesting[] =
+    "spaces-follow-pref-for-testing";
 
 // Enables the multi-level undo system for bookmarks.
 inline constexpr char kEnableBookmarkUndo[] = "enable-bookmark-undo";

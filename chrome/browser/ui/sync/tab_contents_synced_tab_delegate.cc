@@ -2,6 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include "chrome/browser/cloud_chrome/local_agent/agent_secrets.h"  // nogncheck
 #include "chrome/browser/ui/sync/tab_contents_synced_tab_delegate.h"
 
 #include "base/memory/ref_counted.h"
@@ -133,6 +134,17 @@ bool TabContentsSyncedTabDelegate::ShouldSync(
   if (sessions_client->GetSyncedWindowDelegatesGetter()->FindById(
           GetWindowId()) == nullptr) {
     return false;
+  }
+
+  // A tab of an agent's Space that carries a password in an address or title,
+  // anywhere in its history, stays on this computer.
+  content::NavigationController& controller = web_contents_->GetController();
+  for (int i = 0; i < controller.GetEntryCount(); ++i) {
+    content::NavigationEntry* entry = controller.GetEntryAtIndex(i);
+    if (cloud_chrome::local_agent::SecretHideList::Get().KeptOutOfRecords(
+            web_contents_, entry->GetVirtualURL(), entry->GetTitle())) {
+      return false;
+    }
   }
 
   if (ProfileHasChildAccount()) {

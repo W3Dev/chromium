@@ -25,6 +25,11 @@
 #include "chrome/app/chrome_command_ids.h"
 #include "chrome/app/vector_icons/vector_icons.h"
 #include "chrome/browser/browser_process.h"
+#if !BUILDFLAG(IS_ANDROID)
+#include "chrome/browser/cloud_chrome/spaces/space_browser_service.h"
+#include "chrome/browser/cloud_chrome/update/cloud_update_service.h"
+#include "chrome/browser/global_features.h"
+#endif
 #include "chrome/browser/contextual_tasks/contextual_tasks_utils.h"
 #include "chrome/browser/defaults.h"
 #include "chrome/browser/enterprise/isolated_mode/isolated_mode_settings_service_factory.h"
@@ -316,6 +321,11 @@ struct SigninSectionInfo {
 
 SigninSectionInfo ComputeSigninSectionInfo(Profile* profile) {
   SigninSectionInfo info;
+  // Cloud Chromium: Google sign-in is not offered (the CloudChromium account
+  // replaces it), so the menu has no sign-in or sync promo section.
+  if (!profile->GetPrefs()->GetBoolean(prefs::kSigninAllowed)) {
+    return info;
+  }
   if (!CanOfferSignin(profile, GaiaId(), /*email=*/std::string(),
                       /*allow_account_from_other_profile=*/true)
            .IsOk()) {
@@ -1333,6 +1343,17 @@ void AppMenuModel::ExecuteCommand(int command_id, int event_flags) {
   LogMenuMetrics(command_id);
 
   switch (command_id) {
+    case IDC_CREATE_LOCAL_SPACE:
+#if !BUILDFLAG(IS_ANDROID)
+      if (!browser_->GetProfile()->IsOffTheRecord() && g_browser_process &&
+          g_browser_process->GetFeatures() &&
+          g_browser_process->GetFeatures()->space_browser_service()) {
+        g_browser_process->GetFeatures()
+            ->space_browser_service()
+            ->CreateLocalSpace();
+      }
+#endif
+      break;
     case IDC_SHOW_BOOKMARK_SIDE_PANEL:
     case IDC_SHOW_HISTORY_CLUSTERS_SIDE_PANEL:
     case IDC_SHOW_READING_MODE:
@@ -2108,6 +2129,14 @@ bool AppMenuModel::IsCommandIdEnabled(int command_id) const {
   }
 
   switch (command_id) {
+    case IDC_CREATE_LOCAL_SPACE:
+#if !BUILDFLAG(IS_ANDROID)
+      return !browser_->GetProfile()->IsOffTheRecord() && g_browser_process &&
+             g_browser_process->GetFeatures() &&
+             g_browser_process->GetFeatures()->space_browser_service();
+#else
+      return false;
+#endif
     case IDC_NEW_INCOGNITO_WINDOW:
       return IncognitoModePrefs::IsIncognitoTypeAllowed(
           browser_->GetProfile(),
@@ -2187,7 +2216,18 @@ void AppMenuModel::Build() {
             ? kRocketLaunchIcon
             : kBrowserToolsUpdateChromeRefreshOldIcon,
         ui::kColorMenuIconOnEmphasizedBackground, kDefaultIconSize);
-    if (browser_defaults::kShowUpgradeMenuItem) {
+    auto* cloud_update = cloud_chrome::update::CloudUpdateService::Get();
+    if (cloud_update && cloud_update->IsUpdateAvailable() &&
+        !UpgradeDetector::GetInstance()->notify_upgrade()) {
+      // CloudChromium: the newer release is downloaded from its page.
+      AddItemWithIcon(
+          IDC_CLOUDCHROMIUM_UPDATE,
+          l10n_util::GetStringFUTF16(
+              IDS_CLOUDCHROMIUM_UPDATE_AVAILABLE,
+              base::UTF8ToUTF16(cloud_update->status().available_tag)),
+          update_icon);
+      AddSeparator(ui::SPACING_SEPARATOR);
+    } else if (browser_defaults::kShowUpgradeMenuItem) {
       AddItemWithIcon(IDC_UPGRADE_DIALOG, GetUpgradeDialogTitleText(),
                       update_icon);
       AddSeparator(ui::SPACING_SEPARATOR);
@@ -2214,6 +2254,12 @@ void AppMenuModel::Build() {
   AddItemWithStringIdAndVectorIcon(
       this, IDC_NEW_WINDOW, IDS_NEW_WINDOW,
       features::IsRoundedIconsEnabled() ? kNewWindowIcon : kNewWindowOldIcon);
+
+#if !BUILDFLAG(IS_ANDROID)
+  if (!browser_->GetProfile()->IsOffTheRecord()) {
+    AddItemWithStringId(IDC_CREATE_LOCAL_SPACE, IDS_CREATE_LOCAL_SPACE);
+  }
+#endif
 
   // This menu item is not visible in Guest Mode. If incognito mode is not
   // available, it will be shown in disabled state. (crbug.com/40703208)

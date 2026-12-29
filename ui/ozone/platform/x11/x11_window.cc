@@ -2675,6 +2675,10 @@ void X11Window::HandleEvent(const x11::Event& xev) {
   } else if (xev.As<x11::MapNotifyEvent>()) {
     OnWindowMapped();
   } else if (xev.As<x11::UnmapNotifyEvent>()) {
+    // The server reports the unmap before the focus loss it causes. Pass the loss
+    // on here: the FocusOut that follows no longer changes the state, and a
+    // window still believed active ignores its activation when shown again.
+    BeforeActivationStateChanged();
     window_mapped_in_server_ = false;
     map_pending_ = false;
     has_pointer_ = false;
@@ -2682,6 +2686,8 @@ void X11Window::HandleEvent(const x11::Event& xev) {
     has_pointer_grab_ = false;
     has_pointer_focus_ = false;
     has_window_focus_ = false;
+    // May destroy `this`.
+    AfterActivationStateChanged();
   } else if (auto* client = xev.As<x11::ClientMessageEvent>()) {
     x11::Atom message_type = client->type;
     if (message_type == connection_->GetAtom("WM_PROTOCOLS")) {

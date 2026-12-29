@@ -10,6 +10,10 @@
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/browser_window/public/global_browser_collection.h"
 
+#if !BUILDFLAG(IS_ANDROID)
+#include "chrome/browser/cloud_chrome/spaces/space_browser_service.h"  // nogncheck
+#endif
+
 #if BUILDFLAG(IS_ANDROID)
 #include "chrome/browser/ui/android/android_profile_browser_collection_service.h"
 #include "chrome/browser/ui/android/android_profile_browser_collection_service_factory.h"
@@ -40,6 +44,10 @@ BrowserWindowInterface* ProfileBrowserCollection::FindTabbedBrowser(
     }
 
 #if !BUILDFLAG(IS_ANDROID)
+    // An agent's window: a link or a command of the person's does not go there.
+    if (cloud_chrome::spaces::SpaceBrowserService::IsAgentOnlyWindow(browser)) {
+      return true;
+    }
     BrowserWindow* browser_window = BrowserWindow::FromBrowser(browser);
     if (!browser_window || !browser_window->IsOnCurrentWorkspace()) {
       return true;

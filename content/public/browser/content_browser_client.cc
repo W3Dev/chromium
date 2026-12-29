@@ -1872,6 +1872,16 @@ ContentBrowserClient::GetContainerPolicyOverrideForCommit(
   return std::nullopt;
 }
 
+bool ContentBrowserClient::ShouldRefusePopupWidget(
+    content::RenderFrameHost* rfh) {
+  return false;
+}
+
+bool ContentBrowserClient::ShouldRefuseClipboardWrite(
+    content::RenderFrameHost* rfh) {
+  return false;
+}
+
 bool ContentBrowserClient::ShouldSkipBeforeUnloadDialog(
     content::RenderFrameHost* rfh) {
   return false;

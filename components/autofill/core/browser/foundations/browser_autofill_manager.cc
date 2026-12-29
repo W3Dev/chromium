@@ -1101,8 +1101,9 @@ void BrowserAutofillManager::OnFormSubmittedImpl(const FormData& form,
             << form_submitted_timestamp.since_origin().InMilliseconds() << Br{}
             << "source: " << SubmissionSourceToString(source) << Br{} << form;
       };
-  if (base::FeatureList::IsEnabled(features::kAutofillActorSuppressImport) &&
-      client().IsTabInActorMode()) {
+  if ((base::FeatureList::IsEnabled(features::kAutofillActorSuppressImport) &&
+       client().IsTabInActorMode()) ||
+      client().IsTabHeldByAgent()) {
     log_submission(LogMessage::kFormSubmissionDetectedButIgnoredDueToActorTask);
     return;
   }

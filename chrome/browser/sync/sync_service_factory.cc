@@ -17,6 +17,9 @@
 #include "chrome/browser/account_settings/account_setting_service_factory.h"
 #include "chrome/browser/autocomplete/aim_eligibility_service_factory.h"
 #include "chrome/browser/autofill/personal_context_entity_metadata_manager_factory.h"
+#if !BUILDFLAG(IS_ANDROID)
+#include "chrome/browser/cloud_chrome/sync/cloud_sync_account_source.h"  // nogncheck
+#endif
 #include "chrome/browser/autofill/personal_data_manager_factory.h"
 #include "chrome/browser/bookmarks/bookmark_model_factory.h"
 #include "chrome/browser/browser_process.h"
@@ -417,6 +420,13 @@ std::unique_ptr<KeyedService> BuildSyncService(
   CHECK(profiles::IsRegularUserProfile(profile));
 
   init_params.sync_client = BuildSyncClient(profile);
+#if !BUILDFLAG(IS_ANDROID)
+  // CloudChromium: sync runs against the CloudChromium account and its token
+  // rather than a Google account (design 04-account-sync, section F).
+  init_params.custom_account_source =
+      cloud_chrome::tab_sync::CloudSyncAccountSource::CreateForProfile(profile->GetPrefs(),
+                                                   profile->GetPath());
+#endif
   init_params.url_loader_factory = profile->GetDefaultStoragePartition()
                                        ->GetURLLoaderFactoryForBrowserProcess();
   init_params.create_http_post_provider_factory =

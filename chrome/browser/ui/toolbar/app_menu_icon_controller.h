@@ -14,6 +14,7 @@
 #include "base/memory/raw_ptr.h"
 #include "base/scoped_observation.h"
 #include "build/build_config.h"
+#include "chrome/browser/cloud_chrome/update/cloud_update_service.h"
 #include "chrome/browser/ui/global_error/global_error_observer.h"
 #include "chrome/browser/ui/global_error/global_error_service.h"
 #include "chrome/browser/upgrade_detector/upgrade_observer.h"
@@ -25,8 +26,10 @@ class UpgradeDetector;
 
 // AppMenuIconController encapsulates the logic for badging the app menu icon
 // as a result of various events - such as available updates, errors, etc.
-class AppMenuIconController : public GlobalErrorObserver,
-                              public UpgradeObserver {
+class AppMenuIconController
+    : public GlobalErrorObserver,
+      public UpgradeObserver,
+      public cloud_chrome::update::CloudUpdateService::Observer {
  public:
   enum class IconType {
     kNone,
@@ -103,6 +106,9 @@ class AppMenuIconController : public GlobalErrorObserver,
   // UpgradeObserver:
   void OnUpgradeRecommended() override;
 
+  // cloud_chrome::update::CloudUpdateService::Observer:
+  void OnUpdateStatusChanged() override;
+
   // True for desktop Chrome on dev and canary channels.
   const bool is_unstable_channel_;
   const raw_ptr<UpgradeDetector> upgrade_detector_;
@@ -111,6 +117,9 @@ class AppMenuIconController : public GlobalErrorObserver,
   base::ScopedObservation<GlobalErrorService, GlobalErrorObserver>
       global_error_observation_{this};
   base::CallbackListSubscription schedule_subscription_;
+  base::ScopedObservation<cloud_chrome::update::CloudUpdateService,
+                          cloud_chrome::update::CloudUpdateService::Observer>
+      cloud_update_observation_{this};
 };
 
 #endif  // CHROME_BROWSER_UI_TOOLBAR_APP_MENU_ICON_CONTROLLER_H_

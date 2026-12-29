@@ -36,6 +36,10 @@ class COMPONENT_EXPORT(PLATFORM_WINDOW) PlatformWindow
   PlatformWindow();
   ~PlatformWindow() override;
 
+  // Frames are answered also while the window is hidden after having been
+  // shown, so that a page an agent works in keeps running. Wayland only.
+  virtual void SetAnswersFramesWhileHidden(bool answers) {}
+
   // PlatformWindow may be called with the |inactive| set to true in some cases.
   // That means that the Window Manager must not activate the window when it is
   // shown.  Most of PlatformWindow may ignore this value if not supported.

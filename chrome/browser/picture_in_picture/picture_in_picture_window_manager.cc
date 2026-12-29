@@ -28,6 +28,7 @@
 #include "base/metrics/histogram_functions.h"
 #include "base/numerics/checked_math.h"
 #include "base/task/sequenced_task_runner.h"
+#include "chrome/browser/cloud_chrome/spaces/space_browser_service.h"  // nogncheck
 #include "chrome/browser/picture_in_picture/auto_picture_in_picture_tab_helper.h"
 #include "chrome/browser/picture_in_picture/auto_pip_setting_overlay_view.h"
 #include "chrome/browser/picture_in_picture/document_pip_show_mode.h"
@@ -215,6 +216,15 @@ PictureInPictureWindowManager::EnterVideoPictureInPicture(
   if (web_contents && GetChildWebContents() == web_contents) {
     return content::PictureInPictureResult::kNotSupported;
   }
+
+#if !BUILDFLAG(IS_ANDROID)
+  // An agent's page gets no window over the person's screen, nor the place of
+  // the video they are watching.
+  if (cloud_chrome::spaces::SpaceBrowserService::IsAgentHeldContents(
+          web_contents)) {
+    return content::PictureInPictureResult::kNotSupported;
+  }
+#endif
 
   // Create or update |pip_window_controller_| for the current WebContents, if
   // it is a WebContents based video PIP.
